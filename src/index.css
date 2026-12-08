@@ -1,0 +1,283 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --surface: 255 255 255;
+    --surface-subtle: 248 250 252;
+    --surface-elevated: 255 255 255;
+  }
+
+  .dark {
+    --surface: 15 23 42;
+    --surface-subtle: 2 6 23;
+    --surface-elevated: 30 41 59;
+  }
+
+  * {
+    @apply border-slate-200 dark:border-slate-800;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+@layer components {
+  .erp-card {
+    @apply rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900;
+  }
+
+  .erp-input {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500;
+  }
+
+  .erp-label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300;
+  }
+
+  .erp-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .erp-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800;
+  }
+}
+
+/* ---------- Tela de login animada (components/ui/pro-sign-in-animation) ---------- */
+.floo-signin {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+  overflow: hidden;
+  background: #05060a;
+  color: #e2e8f0;
+}
+
+.floo-signin .glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle at 50% 50%, rgba(2, 238, 255, 0.16), rgba(75, 100, 191, 0.12) 22%, transparent 55%);
+  opacity: 0.75;
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.floo-signin:has(.primary:hover) .glow {
+  opacity: 1;
+  transform: scale(1.08);
+}
+
+.floo-signin .rings {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: max(1100px, 140vmax);
+  height: max(1100px, 140vmax);
+  transform: translate(-50%, -50%) translate(var(--tx, 0px), var(--ty, 0px));
+  pointer-events: none;
+}
+
+.floo-signin .rings circle {
+  fill: none;
+  transform-origin: 1000px 1000px;
+}
+
+.floo-signin .rings .base {
+  stroke: rgba(255, 255, 255, 0.05);
+  stroke-width: 1.5;
+}
+
+.floo-signin .rings .arc {
+  stroke: url(#floo-arc-gradient);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  animation: floo-orbit var(--duration, 60s) linear infinite;
+}
+
+.floo-signin .rings .arc.reverse {
+  animation-direction: reverse;
+}
+
+.floo-signin .rings .wave {
+  stroke: rgba(2, 238, 255, 0.35);
+  stroke-width: 1.5;
+  animation: floo-wave 8s ease-out infinite;
+}
+
+.floo-signin .rings .wave-b {
+  animation-delay: -4s;
+}
+
+.floo-signin .top,
+.floo-signin .foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 24px clamp(20px, 4vw, 40px);
+}
+
+.floo-signin .foot {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.floo-signin .col {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 20px;
+}
+
+.floo-signin .rise {
+  animation: floo-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.floo-card {
+  width: 100%;
+  max-width: 420px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  background: rgba(10, 12, 20, 0.6);
+  padding: 28px;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(16px);
+}
+
+/* A tela de login é sempre escura: ajusta os inputs padrão do ERP. */
+.floo-signin .erp-input {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f8fafc;
+}
+
+.floo-signin .erp-input::placeholder {
+  color: #64748b;
+}
+
+.floo-signin .erp-input:focus {
+  border-color: #02eeff;
+  box-shadow: 0 0 0 3px rgba(2, 238, 255, 0.15);
+}
+
+.floo-signin .erp-label {
+  color: #cbd5e1;
+}
+
+.floo-signin .primary {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #02c8e0, #4b64bf);
+  padding: 11px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  transition: filter 0.2s ease;
+}
+
+.floo-signin .primary:hover {
+  filter: brightness(1.1);
+}
+
+.floo-signin .primary:focus-visible {
+  outline: 2px solid #02eeff;
+  outline-offset: 2px;
+}
+
+.floo-signin .primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.floo-signin .primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -50%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-20deg);
+  animation: floo-sweep 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floo-signin *,
+  .floo-signin *::after {
+    animation: none !important;
+  }
+}
+
+@keyframes floo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes floo-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes floo-wave {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(3.3);
+    opacity: 0;
+  }
+}
+
+@keyframes floo-sweep {
+  0%,
+  60% {
+    left: -50%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+
+/* Lockup das duas marcas (versões brancas com fundo transparente em /public). */
+.floo-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding-bottom: 12px;
+}
+
+.floo-logo {
+  width: auto;
+  object-fit: contain;
+  opacity: 0.95;
+}
+
+.floo-brand-divider {
+  width: 1px;
+  height: 44px;
+  background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.35), transparent);
+}
