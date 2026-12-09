@@ -23,6 +23,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/contexts/CompanyContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { getCompanyLogo } from '@/utils/companyBrand';
+import { DropdownNavigation, type DropdownNavItem } from '@/components/ui/dropdown-navigation';
 import type { PermissionModule } from '@/types/common';
 
 interface NavItem {
@@ -31,19 +32,20 @@ interface NavItem {
   icon: typeof LayoutDashboard;
   module: PermissionModule;
   phase: number;
+  description: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', to: '/', icon: LayoutDashboard, module: 'dashboard', phase: 4 },
-  { label: 'Orçamentos', to: '/orcamentos', icon: FileText, module: 'quotes', phase: 5 },
-  { label: 'Pedidos de Compra', to: '/pedidos-compra', icon: ClipboardList, module: 'purchase_orders', phase: 6 },
-  { label: 'Compras', to: '/compras', icon: ShoppingCart, module: 'purchases', phase: 6 },
-  { label: 'Estoque', to: '/estoque', icon: Package, module: 'inventory', phase: 7 },
-  { label: 'Financeiro', to: '/financeiro', icon: Wallet, module: 'financial', phase: 8 },
-  { label: 'Faturamento & NF', to: '/faturamento', icon: FileSpreadsheet, module: 'billing', phase: 8 },
-  { label: 'Controle de Frotas', to: '/frotas', icon: Truck, module: 'fleet', phase: 9 },
-  { label: 'Despesas (PWA)', to: '/despesas', icon: Receipt, module: 'expenses', phase: 10 },
-  { label: 'Configurações', to: '/configuracoes', icon: Settings, module: 'settings', phase: 3 },
+  { label: 'Dashboard', to: '/', icon: LayoutDashboard, module: 'dashboard', phase: 4, description: 'Visão geral da empresa' },
+  { label: 'Orçamentos', to: '/orcamentos', icon: FileText, module: 'quotes', phase: 5, description: 'Propostas e aprovações' },
+  { label: 'Pedidos de Compra', to: '/pedidos-compra', icon: ClipboardList, module: 'purchase_orders', phase: 6, description: 'Solicitações a fornecedores' },
+  { label: 'Compras', to: '/compras', icon: ShoppingCart, module: 'purchases', phase: 6, description: 'Entradas e notas de compra' },
+  { label: 'Estoque', to: '/estoque', icon: Package, module: 'inventory', phase: 7, description: 'Peças, saldos e movimentações' },
+  { label: 'Financeiro', to: '/financeiro', icon: Wallet, module: 'financial', phase: 8, description: 'Contas a pagar e a receber' },
+  { label: 'Faturamento & NF', to: '/faturamento', icon: FileSpreadsheet, module: 'billing', phase: 8, description: 'Emissão de notas fiscais' },
+  { label: 'Controle de Frotas', to: '/frotas', icon: Truck, module: 'fleet', phase: 9, description: 'Veículos, manutenção e uso' },
+  { label: 'Despesas (PWA)', to: '/despesas', icon: Receipt, module: 'expenses', phase: 10, description: 'Despesas de viagem da equipe' },
+  { label: 'Configurações', to: '/configuracoes', icon: Settings, module: 'settings', phase: 3, description: 'Empresa, usuários e perfis' },
 ];
 
 export function ErpLayout() {
@@ -53,6 +55,7 @@ export function ErpLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const visibleNav = NAV_ITEMS.filter((item) => hasPermission(item.module, 'read'));
+  const topMenu = buildTopMenu(visibleNav);
   const brandLogo = getCompanyLogo(activeCompany);
 
   const renderNavLinks = () => (
@@ -84,43 +87,7 @@ export function ErpLayout() {
   );
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
-      {/* Sidebar Desktop */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:flex">
-        <div className="flex h-16 items-center justify-center border-b border-slate-200 px-4 dark:border-slate-800">
-          <div className="flex w-full items-center justify-center overflow-hidden rounded-lg bg-white px-2.5 py-1.5">
-            <img
-              src={brandLogo.src}
-              alt={brandLogo.alt}
-              className="h-9 w-auto object-contain"
-            />
-          </div>
-        </div>
-
-        {renderNavLinks()}
-
-        <div className="border-t border-slate-200 p-4 dark:border-slate-800">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
-                {profile?.full_name || user?.email}
-              </p>
-              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                {activeMembership?.role.name || 'Sem perfil'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              title="Sair"
-              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-800"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </aside>
-
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       {/* Drawer Mobile */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
@@ -150,10 +117,9 @@ export function ErpLayout() {
         </div>
       )}
 
-      {/* Conteúdo principal */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 sm:px-6">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3 lg:gap-6">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -162,10 +128,18 @@ export function ErpLayout() {
             >
               <Menu className="h-5 w-5" />
             </button>
+            <div className="shrink-0 overflow-hidden rounded-lg bg-white px-2 py-1">
+              <img src={brandLogo.src} alt={brandLogo.alt} className="h-8 w-auto object-contain" />
+            </div>
+            <div className="hidden lg:block">
+              <DropdownNavigation navItems={topMenu} />
+            </div>
+          </div>
 
+          <div className="flex shrink-0 items-center gap-2">
             {/* Seletor de empresa ativa */}
             <div className="flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+              <Building2 className="hidden h-4 w-4 text-brand-600 dark:text-brand-400 sm:block" />
               <select
                 aria-label="Empresa ativa"
                 value={activeCompany?.id ?? ''}
@@ -179,9 +153,6 @@ export function ErpLayout() {
                 ))}
               </select>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={toggleTheme}
@@ -190,17 +161,63 @@ export function ErpLayout() {
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-            <span className="hidden items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 sm:inline-flex">
-              <ShoppingBag className="h-3.5 w-3.5" />
-              {activeMembership?.role.name}
-            </span>
+            <div className="hidden min-w-0 border-l border-slate-200 pl-3 text-right dark:border-slate-700 xl:block">
+              <p className="max-w-[160px] truncate text-xs font-semibold text-slate-900 dark:text-white">
+                {profile?.full_name || user?.email}
+              </p>
+              <p className="flex items-center justify-end gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                <ShoppingBag className="h-3 w-3" />
+                {activeMembership?.role.name || 'Sem perfil'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              title="Sair"
+              aria-label="Sair"
+              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-800"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <main className="flex-1 p-4 sm:p-6">
-          <Outlet />
-        </main>
-      </div>
+      <main className="mx-auto max-w-[1600px] p-4 sm:p-6">
+        <Outlet />
+      </main>
     </div>
   );
+}
+
+/** Agrupa os módulos visíveis no menu superior; grupos sem nenhum módulo permitido somem. */
+function buildTopMenu(visible: NavItem[]): DropdownNavItem[] {
+  const byPath = new Map(visible.map((item) => [item.to, item]));
+  const section = (title: string, paths: string[]) => ({
+    title,
+    items: paths.flatMap((path) => {
+      const item = byPath.get(path);
+      return item ? [{ label: item.label, description: item.description, icon: item.icon, to: item.to }] : [];
+    }),
+  });
+  const menu: DropdownNavItem[] = [
+    { id: 1, label: 'Dashboard', to: '/' },
+    {
+      id: 2,
+      label: 'Operações',
+      subMenus: [section('Comercial', ['/orcamentos']), section('Suprimentos', ['/pedidos-compra', '/compras', '/estoque'])],
+    },
+    {
+      id: 3,
+      label: 'Financeiro',
+      subMenus: [section('Gestão financeira', ['/financeiro', '/faturamento']), section('Equipe', ['/despesas'])],
+    },
+    { id: 4, label: 'Frotas', to: '/frotas' },
+    { id: 5, label: 'Configurações', to: '/configuracoes' },
+  ];
+  return menu.flatMap((entry) => {
+    if (entry.to) return byPath.has(entry.to) ? [entry] : [];
+    const subMenus = entry.subMenus?.filter((s) => s.items.length > 0) ?? [];
+    return subMenus.length ? [{ ...entry, subMenus }] : [];
+  });
 }
