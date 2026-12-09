@@ -30,7 +30,7 @@ export interface QuoteHistoryEntry {
   id: string;
   at: string;
   userName: string;
-  action: 'created' | 'updated' | 'status' | 'sent';
+  action: 'created' | 'updated' | 'status' | 'sent' | 'order';
   summary: string;
   details: string[];
 }

@@ -38,7 +38,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard, module: 'dashboard', phase: 4, description: 'Visão geral da empresa' },
   { label: 'Orçamentos', to: '/orcamentos', icon: FileText, module: 'quotes', phase: 5, description: 'Propostas e aprovações' },
-  { label: 'Pedidos de Compra', to: '/pedidos-compra', icon: ClipboardList, module: 'purchase_orders', phase: 6, description: 'Solicitações a fornecedores' },
+  { label: 'Pedidos de Compra', to: '/pedidos-compra', icon: ClipboardList, module: 'purchase_orders', phase: 6, description: 'Gerados de orçamentos aprovados' },
   { label: 'Compras', to: '/compras', icon: ShoppingCart, module: 'purchases', phase: 6, description: 'Entradas e notas de compra' },
   { label: 'Estoque', to: '/estoque', icon: Package, module: 'inventory', phase: 7, description: 'Peças, saldos e movimentações' },
   { label: 'Financeiro', to: '/financeiro', icon: Wallet, module: 'financial', phase: 8, description: 'Contas a pagar e a receber' },

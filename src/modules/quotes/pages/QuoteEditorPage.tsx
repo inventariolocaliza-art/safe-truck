@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, CheckCircle2, Info, Loader2, Printer, RotateCcw, Save, Send, XCircle } from 'lucide-react';
+import { ArrowLeft, Ban, CheckCircle2, ClipboardList, Info, Loader2, Printer, RotateCcw, Save, Send, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/contexts/CompanyContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -15,6 +15,7 @@ import { QUOTE_SETTINGS, addDays, quotesService } from '@/modules/quotes/service
 import { quoteTotals } from '@/modules/quotes/quoteMath';
 import { STATUS_TRANSITIONS, type Quote, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
 import { formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
+import { purchaseOrdersService } from '@/modules/purchaseOrders/services/purchaseOrdersService';
 
 const toDraft = (q: Quote): QuoteDraft => ({
   customerId: q.customerId,
@@ -42,7 +43,7 @@ const emptyDraft = (): QuoteDraft => ({
   items: [],
 });
 
-type Dialog = null | 'send' | 'approve' | 'reject' | 'reopen' | 'cancel';
+type Dialog = null | 'send' | 'approve' | 'reject' | 'reopen' | 'cancel' | 'order';
 
 export function QuoteEditorPage() {
   const { id } = useParams();
@@ -73,6 +74,11 @@ export function QuoteEditorPage() {
   });
 
   const quote = quoteQuery.data;
+  const { data: order, isLoading: orderLoading } = useQuery({
+    queryKey: ['quote-order', companyId, id],
+    queryFn: () => purchaseOrdersService.getActiveByQuote(companyId, id!),
+    enabled: Boolean(companyId && id) && quote?.status === 'approved',
+  });
   const [draft, setDraft] = useState<QuoteDraft | null>(isNew ? emptyDraft() : null);
   const [dialog, setDialog] = useState<Dialog>(null);
 
@@ -118,6 +124,23 @@ export function QuoteEditorPage() {
       toast.success('Status atualizado.');
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao atualizar status.'),
+  });
+
+  const generateOrder = useMutation({
+    mutationFn: () => purchaseOrdersService.generateFromQuote(companyId, activeCompany?.trade_name ?? '', id!, userName),
+    onSuccess: (created) => {
+      setDialog(null);
+      qc.setQueryData(['quote-order', companyId, id], created);
+      void qc.invalidateQueries({ queryKey: ['quote', companyId, id] });
+      void qc.invalidateQueries({ queryKey: ['purchase-orders', companyId] });
+      toast.success(`Pedido ${created.number} gerado.`);
+      navigate(`/pedidos-compra/${created.id}`);
+    },
+    onError: (err) => {
+      setDialog(null);
+      void qc.invalidateQueries({ queryKey: ['quote-order', companyId, id] });
+      toast.error(err instanceof Error ? err.message : 'Erro ao gerar pedido.');
+    },
   });
 
   const send = useMutation({
@@ -228,6 +251,18 @@ export function QuoteEditorPage() {
             <button type="button" onClick={() => setDialog('send')} disabled={busy || draft.items.length === 0} className="erp-btn-primary">
               <Send className="h-4 w-4" />
               Enviar ao cliente
+            </button>
+          )}
+          {status === 'approved' && order && (
+            <Link to={`/pedidos-compra/${order.id}`} className="erp-btn-secondary">
+              <ClipboardList className="h-4 w-4" />
+              Pedido {order.number}
+            </Link>
+          )}
+          {status === 'approved' && !order && !orderLoading && hasPermission('purchase_orders', 'create') && (
+            <button type="button" onClick={() => setDialog('order')} className="erp-btn-primary">
+              <ClipboardList className="h-4 w-4" />
+              Gerar pedido de compra
             </button>
           )}
           {status === 'sent' && hasPermission('quotes', 'approve') && (
@@ -410,6 +445,15 @@ export function QuoteEditorPage() {
         pending={transition.isPending}
         onClose={() => setDialog(null)}
         onConfirm={(note) => transition.mutate({ to: 'cancelled', note })}
+      />
+      <ActionModal
+        open={dialog === 'order'}
+        title="Gerar pedido de compra"
+        description={`Será criado um pedido com número sequencial de ${activeCompany?.trade_name ?? 'empresa'}, vinculado a ${quote?.number ?? 'este orçamento'}, com ${draft.items.length} ${draft.items.length === 1 ? 'item' : 'itens'} e total de ${formatCurrencyBRL(totals.total)}. Cada orçamento gera um único pedido.`}
+        confirmLabel="Gerar pedido"
+        pending={generateOrder.isPending}
+        onClose={() => setDialog(null)}
+        onConfirm={() => generateOrder.mutate()}
       />
     </div>
   );

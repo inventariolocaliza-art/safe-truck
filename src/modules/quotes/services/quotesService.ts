@@ -220,6 +220,15 @@ export const quotesService = {
     return quote;
   },
 
+  /** Registra no histórico do orçamento um evento de outro módulo (ex.: pedido gerado). */
+  async recordEvent(companyId: string, id: string, userName: string, summary: string, details: string[] = []) {
+    const store = load(companyId);
+    const quote = store.quotes.find((q) => q.id === id);
+    if (!quote) throw new Error('Orçamento não encontrado.');
+    quote.history.push(entry(userName, 'order', summary, details));
+    persist(companyId, store);
+  },
+
   async listCatalog(companyId: string): Promise<CatalogItem[]> {
     return [...load(companyId).catalog].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   },

@@ -14,6 +14,8 @@ import { DashboardOverviewPage } from '@/modules/dashboard/pages/DashboardOvervi
 import { QuotesPage } from '@/modules/quotes/pages/QuotesPage';
 import { QuoteEditorPage } from '@/modules/quotes/pages/QuoteEditorPage';
 import { InventoryPage } from '@/modules/inventory/pages/InventoryPage';
+import { PurchaseOrdersPage } from '@/modules/purchaseOrders/pages/PurchaseOrdersPage';
+import { PurchaseOrderPage } from '@/modules/purchaseOrders/pages/PurchaseOrderPage';
 import { SettingsPage } from '@/modules/settings/pages/SettingsPage';
 import { PurchasesPage } from '@/modules/purchases/pages/PurchasesPage';
 import { PurchaseEditorPage } from '@/modules/purchases/pages/PurchaseEditorPage';
@@ -62,11 +64,17 @@ export function App() {
                     <Route
                       path="/pedidos-compra"
                       element={
-                        <ModulePlaceholder
-                          title="Pedidos de Compra"
-                          phase={6}
-                          description="Geração sequencial única por empresa a partir de orçamentos aprovados com rastreabilidade."
-                        />
+                        <PermissionGuard module="purchase_orders">
+                          <PurchaseOrdersPage />
+                        </PermissionGuard>
+                      }
+                    />
+                    <Route
+                      path="/pedidos-compra/:id"
+                      element={
+                        <PermissionGuard module="purchase_orders">
+                          <PurchaseOrderPage />
+                        </PermissionGuard>
                       }
                     />
                     <Route
