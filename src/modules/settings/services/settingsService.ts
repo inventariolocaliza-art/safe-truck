@@ -1,0 +1,446 @@
+import { supabase } from '@/lib/supabase';
+import type { Database, Json } from '@/types/database.types';
+import { onlyDigits } from '@/utils/formatters';
+
+export type CustomerRow = Database['public']['Tables']['customers']['Row'];
+export type SupplierRow = Database['public']['Tables']['suppliers']['Row'];
+export type DepartmentRow = Database['public']['Tables']['departments']['Row'];
+export type FinancialCategoryRow = Database['public']['Tables']['financial_categories']['Row'];
+export type CompanySettingsRow = Database['public']['Tables']['company_settings']['Row'];
+export type AuditLogRow = Database['public']['Tables']['audit_logs']['Row'];
+export type RoleRow = Database['public']['Tables']['roles']['Row'];
+export type PermissionRow = Database['public']['Tables']['permissions']['Row'];
+
+export interface CompanyMemberItem {
+  id: string;
+  user_id: string;
+  company_id: string;
+  role_id: string;
+  department_id: string | null;
+  expense_monthly_limit: number;
+  is_active: boolean;
+  profile: { id: string; full_name: string; email: string; phone: string | null; is_active: boolean } | null;
+  role: { id: string; code: string; name: string } | null;
+  department: { id: string; name: string } | null;
+}
+
+export const settingsService = {
+  // ---- EMPRESAS ----
+  async updateCompany(
+    companyId: string,
+    payload: {
+      legal_name: string;
+      trade_name: string;
+      cnpj: string;
+      state_registration?: string | null;
+      municipal_registration?: string | null;
+      email?: string | null;
+      phone?: string | null;
+      address_json?: Json;
+    },
+  ) {
+    const { data, error } = await supabase
+      .from('companies')
+      .update({
+        ...payload,
+        cnpj: onlyDigits(payload.cnpj),
+      })
+      .eq('id', companyId)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  // ---- CLIENTES ----
+  async listCustomers(companyId: string) {
+    const { data, error } = await supabase
+      .from('customers')
+      .select('*')
+      .eq('company_id', companyId)
+      .order('name');
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+
+  async saveCustomer(
+    companyId: string,
+    payload: {
+      id?: string;
+      person_type: 'PF' | 'PJ';
+      name: string;
+      trade_name?: string | null;
+      document: string;
+      email?: string | null;
+      phone?: string | null;
+      credit_limit?: number;
+      notes?: string | null;
+      is_active?: boolean;
+    },
+  ) {
+    const updateBody = {
+      person_type: payload.person_type,
+      name: payload.name.trim(),
+      trade_name: payload.trade_name?.trim() || null,
+      document: onlyDigits(payload.document),
+      email: payload.email?.trim() || null,
+      phone: payload.phone?.trim() || null,
+      credit_limit: payload.credit_limit ?? 0,
+      notes: payload.notes?.trim() || null,
+      is_active: payload.is_active ?? true,
+    };
+
+    if (payload.id) {
+      const { data, error } = await supabase
+        .from('customers')
+        .update(updateBody)
+        .eq('id', payload.id)
+        .eq('company_id', companyId)
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+
+    const { data, error } = await supabase
+      .from('customers')
+      .insert({ ...updateBody, company_id: companyId })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  // ---- FORNECEDORES ----
+  async listSuppliers(companyId: string) {
+    const { data, error } = await supabase
+      .from('suppliers')
+      .select('*')
+      .eq('company_id', companyId)
+      .order('name');
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+
+  async saveSupplier(
+    companyId: string,
+    payload: {
+      id?: string;
+      name: string;
+      trade_name?: string | null;
+      document: string;
+      email?: string | null;
+      phone?: string | null;
+      default_payment_terms?: string | null;
+      notes?: string | null;
+      is_active?: boolean;
+    },
+  ) {
+    const updateBody = {
+      name: payload.name.trim(),
+      trade_name: payload.trade_name?.trim() || null,
+      document: onlyDigits(payload.document),
+      email: payload.email?.trim() || null,
+      phone: payload.phone?.trim() || null,
+      default_payment_terms: payload.default_payment_terms?.trim() || null,
+      notes: payload.notes?.trim() || null,
+      is_active: payload.is_active ?? true,
+    };
+
+    if (payload.id) {
+      const { data, error } = await supabase
+        .from('suppliers')
+        .update(updateBody)
+        .eq('id', payload.id)
+        .eq('company_id', companyId)
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+
+    const { data, error } = await supabase
+      .from('suppliers')
+      .insert({ ...updateBody, company_id: companyId })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  // ---- DEPARTAMENTOS ----
+  async listDepartments(companyId: string) {
+    const { data, error } = await supabase
+      .from('departments')
+      .select('*')
+      .eq('company_id', companyId)
+      .order('name');
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+
+  async saveDepartment(
+    companyId: string,
+    payload: { id?: string; name: string; cost_center_code?: string | null; is_active?: boolean },
+  ) {
+    const updateBody = {
+      name: payload.name.trim(),
+      cost_center_code: payload.cost_center_code?.trim() || null,
+      is_active: payload.is_active ?? true,
+    };
+    if (payload.id) {
+      const { data, error } = await supabase
+        .from('departments')
+        .update(updateBody)
+        .eq('id', payload.id)
+        .eq('company_id', companyId)
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const { data, error } = await supabase
+      .from('departments')
+      .insert({ ...updateBody, company_id: companyId })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  // ---- CATEGORIAS FINANCEIRAS ----
+  async listFinancialCategories(companyId: string) {
+    const { data, error } = await supabase
+      .from('financial_categories')
+      .select('*')
+      .eq('company_id', companyId)
+      .order('code', { nullsFirst: false })
+      .order('name');
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+
+  async saveFinancialCategory(
+    companyId: string,
+    payload: {
+      id?: string;
+      code?: string | null;
+      name: string;
+      type: 'payable' | 'receivable' | 'both';
+      is_active?: boolean;
+    },
+  ) {
+    const updateBody = {
+      code: payload.code?.trim() || null,
+      name: payload.name.trim(),
+      type: payload.type,
+      is_active: payload.is_active ?? true,
+    };
+    if (payload.id) {
+      const { data, error } = await supabase
+        .from('financial_categories')
+        .update(updateBody)
+        .eq('id', payload.id)
+        .eq('company_id', companyId)
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      return data;
+    }
+    const { data, error } = await supabase
+      .from('financial_categories')
+      .insert({ ...updateBody, company_id: companyId })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  // ---- USUÁRIOS & VÍNCULOS ----
+  async listMembers(companyId: string): Promise<CompanyMemberItem[]> {
+    const { data, error } = await supabase
+      .from('company_memberships')
+      .select(
+        `
+        id,
+        user_id,
+        company_id,
+        role_id,
+        department_id,
+        expense_monthly_limit,
+        is_active,
+        profile:profiles(id, full_name, email, phone, is_active),
+        role:roles(id, code, name),
+        department:departments(id, name)
+      `,
+      )
+      .eq('company_id', companyId)
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as unknown as CompanyMemberItem[];
+  },
+
+  async updateMember(
+    companyId: string,
+    membershipId: string,
+    payload: {
+      role_id: string;
+      department_id: string | null;
+      expense_monthly_limit: number;
+      is_active: boolean;
+    },
+  ) {
+    const { error } = await supabase
+      .from('company_memberships')
+      .update(payload)
+      .eq('id', membershipId)
+      .eq('company_id', companyId);
+    if (error) throw new Error(error.message);
+  },
+
+  async createUserViaEdgeFunction(payload: {
+    email: string;
+    fullName: string;
+    password: string;
+    companyId: string;
+    roleId: string;
+    departmentId?: string | null;
+    expenseMonthlyLimit?: number;
+  }) {
+    const { data, error } = await supabase.functions.invoke('admin-users', {
+      body: payload,
+    });
+    if (error) throw new Error(error.message);
+    if (data?.error) throw new Error(data.error as string);
+    return data;
+  },
+
+  // ---- PERFIS E PERMISSÕES ----
+  async listRoles(companyId: string): Promise<RoleRow[]> {
+    const { data, error } = await supabase
+      .from('roles')
+      .select('*')
+      .or(`company_id.is.null,company_id.eq.${companyId}`)
+      .order('is_system', { ascending: false })
+      .order('name');
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+
+  async listAllPermissions(): Promise<PermissionRow[]> {
+    const { data, error } = await supabase
+      .from('permissions')
+      .select('*')
+      .order('module')
+      .order('action');
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+
+  async listRolePermissionIds(roleId: string): Promise<string[]> {
+    const { data, error } = await supabase
+      .from('role_permissions')
+      .select('permission_id')
+      .eq('role_id', roleId);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => row.permission_id);
+  },
+
+  async createCustomRole(
+    companyId: string,
+    payload: { name: string; description?: string | null; permissionIds: string[] },
+  ) {
+    const code = payload.name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
+
+    const { data: role, error } = await supabase
+      .from('roles')
+      .insert({
+        company_id: companyId,
+        code: `${code}_${Date.now().toString().slice(-4)}`,
+        name: payload.name.trim(),
+        description: payload.description?.trim() || null,
+        is_system: false,
+      })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+
+    if (payload.permissionIds.length > 0) {
+      const { error: permError } = await supabase.from('role_permissions').insert(
+        payload.permissionIds.map((permissionId) => ({
+          role_id: role.id,
+          permission_id: permissionId,
+        })),
+      );
+      if (permError) throw new Error(permError.message);
+    }
+
+    return role;
+  },
+
+  async updateCustomRolePermissions(roleId: string, permissionIds: string[]) {
+    const { error: delError } = await supabase
+      .from('role_permissions')
+      .delete()
+      .eq('role_id', roleId);
+    if (delError) throw new Error(delError.message);
+
+    if (permissionIds.length > 0) {
+      const { error: insError } = await supabase.from('role_permissions').insert(
+        permissionIds.map((permissionId) => ({
+          role_id: roleId,
+          permission_id: permissionId,
+        })),
+      );
+      if (insError) throw new Error(insError.message);
+    }
+  },
+
+  // ---- PARÂMETROS GERAIS ----
+  async getCompanySettings(companyId: string): Promise<CompanySettingsRow | null> {
+    const { data, error } = await supabase
+      .from('company_settings')
+      .select('*')
+      .eq('company_id', companyId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  async updateCompanySettings(
+    companyId: string,
+    payload: {
+      default_quote_validity_days: number;
+      require_expense_receipt: boolean;
+      allow_negative_stock: boolean;
+      fiscal_provider: string;
+      fiscal_environment: 'homologation' | 'production';
+    },
+  ) {
+    const { data, error } = await supabase
+      .from('company_settings')
+      .update(payload)
+      .eq('company_id', companyId)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  // ---- AUDITORIA ----
+  async listAuditLogs(companyId: string, limit = 100): Promise<AuditLogRow[]> {
+    const { data, error } = await supabase
+      .from('audit_logs')
+      .select('*')
+      .eq('company_id', companyId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+};

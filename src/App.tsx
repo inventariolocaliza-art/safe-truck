@@ -2,21 +2,25 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import { ThemeProvider } from '@/contexts/ThemeContext';
+import { ToastProvider } from '@/contexts/ToastContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { CompanyProvider } from '@/contexts/CompanyContext';
 import { AuthGuard } from '@/components/guards/AuthGuard';
+import { PermissionGuard } from '@/components/guards/PermissionGuard';
 import { ErpLayout } from '@/layouts/ErpLayout';
 import { LoginPage } from '@/modules/auth/pages/LoginPage';
 import { CompanyOnboardingPage } from '@/modules/auth/pages/CompanyOnboardingPage';
 import { DashboardOverviewPage } from '@/modules/dashboard/pages/DashboardOverviewPage';
+import { SettingsPage } from '@/modules/settings/pages/SettingsPage';
 import { ModulePlaceholder } from '@/components/feedback/ModulePlaceholder';
 
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <AuthProvider>
-          <CompanyProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <CompanyProvider>
             <BrowserRouter>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
@@ -109,11 +113,9 @@ export function App() {
                     <Route
                       path="/configuracoes"
                       element={
-                        <ModulePlaceholder
-                          title="Configurações e Cadastros"
-                          phase={3}
-                          description="Gestão multiempresa, usuários, perfis de acesso, permissões, clientes, fornecedores e departamentos."
-                        />
+                        <PermissionGuard module="settings" action="read">
+                          <SettingsPage />
+                        </PermissionGuard>
                       }
                     />
                   </Route>
@@ -122,8 +124,9 @@ export function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </BrowserRouter>
-          </CompanyProvider>
-        </AuthProvider>
+            </CompanyProvider>
+          </AuthProvider>
+        </ToastProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

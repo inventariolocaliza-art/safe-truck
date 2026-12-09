@@ -261,21 +261,103 @@
   }
 }
 
-/* Faixa branca no topo do card com os dois logos coloridos. */
-.floo-brand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
-  margin: -28px -28px 24px;
-  border-radius: 19px 19px 0 0;
-  background: #fff;
-  padding: 18px 28px;
-  box-shadow: inset 0 -1px 0 rgba(2, 238, 255, 0.35);
+/* Cena de abertura com as duas logos (components/ui/brand-intro). */
+.brand-stage {
+  --off: 92px;
+  --plate: 136px;
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  height: 230px;
+  transform-style: preserve-3d;
+  perspective: 900px;
 }
 
-.floo-brand-divider {
-  width: 1px;
-  height: 40px;
-  background: #e2e8f0;
+@media (min-width: 1024px) {
+  .brand-stage {
+    --off: 132px;
+    --plate: 188px;
+    height: 360px;
+  }
+}
+
+.brand-slot {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.brand-slot-left {
+  left: calc(50% - var(--off));
+}
+
+.brand-slot-right {
+  left: calc(50% + var(--off));
+}
+
+.brand-plate-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 30px;
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 60px -10px rgba(2, 238, 255, 0.45), 0 30px 60px -20px rgba(0, 0, 0, 0.8);
+}
+
+.brand-plate-glint {
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: conic-gradient(from 0deg, transparent 0 70%, #02eeff 85%, #7fa0ff 92%, transparent 100%);
+}
+
+.brand-plate {
+  position: relative;
+  display: flex;
+  width: var(--plate);
+  height: var(--plate);
+  align-items: center;
+  justify-content: center;
+  border-radius: 28px;
+  background: #fff;
+  padding: 18px;
+}
+
+.brand-plate img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.brand-beam {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - var(--off));
+  width: calc(var(--off) * 2);
+  height: 2px;
+  margin-top: -1px;
+  background: linear-gradient(90deg, transparent, #02eeff 30%, #7fa0ff 70%, transparent);
+  box-shadow: 0 0 18px rgba(2, 238, 255, 0.8);
+}
+
+.brand-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 9999px;
+  background: #e0fdff;
+  box-shadow: 0 0 20px 4px rgba(2, 238, 255, 0.9);
+}
+
+.brand-core-wave {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1px solid rgba(2, 238, 255, 0.8);
 }

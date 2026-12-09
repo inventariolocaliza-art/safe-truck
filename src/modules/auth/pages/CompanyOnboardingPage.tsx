@@ -8,21 +8,29 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/contexts/CompanyContext';
 import { formatCnpj, onlyDigits } from '@/utils/formatters';
 
-const companySchema = z.object({
-  legalName: z.string().min(3, 'Informe a razão social.'),
-  tradeName: z.string().min(2, 'Informe o nome fantasia.'),
-  cnpj: z
-    .string()
-    .refine((val) => onlyDigits(val).length === 14, 'Informe um CNPJ válido com 14 dígitos.'),
-  email: z.string().email('E-mail inválido.').optional().or(z.literal('')),
-  phone: z.string().optional(),
-});
+const groupSetupSchema = z
+  .object({
+    elevaLegalName: z.string().min(3, 'Informe a razão social da Eleva Truck.'),
+    elevaCnpj: z
+      .string()
+      .refine((v) => onlyDigits(v).length === 14, 'Informe um CNPJ válido (14 dígitos).'),
+    elevaEmail: z.string().email('E-mail inválido.').optional().or(z.literal('')),
+    safeLegalName: z.string().min(3, 'Informe a razão social da Safe Truck.'),
+    safeCnpj: z
+      .string()
+      .refine((v) => onlyDigits(v).length === 14, 'Informe um CNPJ válido (14 dígitos).'),
+    safeEmail: z.string().email('E-mail inválido.').optional().or(z.literal('')),
+  })
+  .refine((data) => onlyDigits(data.elevaCnpj) !== onlyDigits(data.safeCnpj), {
+    message: 'Os CNPJs de Eleva Truck e Safe Truck devem ser diferentes.',
+    path: ['safeCnpj'],
+  });
 
-type CompanyFormValues = z.infer<typeof companySchema>;
+type GroupSetupValues = z.infer<typeof groupSetupSchema>;
 
 export function CompanyOnboardingPage() {
   const { user, signOut } = useAuth();
-  const { memberships, createCompany } = useCompany();
+  const { memberships, bootstrapGroupCompanies } = useCompany();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -32,8 +40,12 @@ export function CompanyOnboardingPage() {
     handleSubmit,
     setValue,
     formState: { errors },
-  } = useForm<CompanyFormValues>({
-    resolver: zodResolver(companySchema),
+  } = useForm<GroupSetupValues>({
+    resolver: zodResolver(groupSetupSchema),
+    defaultValues: {
+      elevaLegalName: 'Eleva Truck Ltda',
+      safeLegalName: 'Safe Truck Ltda',
+    },
   });
 
   if (!user) {
@@ -44,15 +56,16 @@ export function CompanyOnboardingPage() {
     return <Navigate to="/" replace />;
   }
 
-  const onSubmit = async (values: CompanyFormValues) => {
+  const onSubmit = async (values: GroupSetupValues) => {
     setSubmitting(true);
     setServerError(null);
-    const { error } = await createCompany({
-      legalName: values.legalName,
-      tradeName: values.tradeName,
-      cnpj: values.cnpj,
-      email: values.email || undefined,
-      phone: values.phone || undefined,
+    const { error } = await bootstrapGroupCompanies({
+      elevaLegalName: values.elevaLegalName,
+      elevaCnpj: values.elevaCnpj,
+      elevaEmail: values.elevaEmail || undefined,
+      safeLegalName: values.safeLegalName,
+      safeCnpj: values.safeCnpj,
+      safeEmail: values.safeEmail || undefined,
     });
     if (error) {
       setServerError(error);
@@ -63,8 +76,8 @@ export function CompanyOnboardingPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 dark:bg-slate-950">
-      <div className="w-full max-w-lg space-y-6">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10 dark:bg-slate-950">
+      <div className="w-full max-w-2xl space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white">
@@ -72,10 +85,10 @@ export function CompanyOnboardingPage() {
             </div>
             <div>
               <h1 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Configuração da Primeira Empresa
+                Ativação Inicial — Eleva Truck &amp; Safe Truck
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Você será vinculado automaticamente como Administrador.
+                Configure as duas empresas do grupo. Você será vinculado como Administrador em ambas.
               </p>
             </div>
           </div>
@@ -93,91 +106,132 @@ export function CompanyOnboardingPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div>
-              <label className="erp-label" htmlFor="legalName">
-                Razão Social *
-              </label>
-              <input
-                id="legalName"
-                type="text"
-                placeholder="Eleva Truck Transportes e Guindastes Ltda"
-                className="erp-input"
-                {...register('legalName')}
-              />
-              {errors.legalName && (
-                <p className="mt-1 text-xs text-red-600">{errors.legalName.message}</p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="erp-label" htmlFor="tradeName">
-                  Nome Fantasia *
-                </label>
-                <input
-                  id="tradeName"
-                  type="text"
-                  placeholder="Eleva Truck Matriz"
-                  className="erp-input"
-                  {...register('tradeName')}
-                />
-                {errors.tradeName && (
-                  <p className="mt-1 text-xs text-red-600">{errors.tradeName.message}</p>
-                )}
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+            {/* Eleva Truck */}
+            <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+              <div className="mb-4 flex items-center gap-3">
+                <div className="overflow-hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1">
+                  <img src="/logo-eleva-truck.jpg" alt="Eleva Truck" className="h-8 w-auto" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Empresa 1 — Eleva Truck
+                  </h2>
+                  <p className="text-xs text-slate-500">Prefixo de pedidos: ET-PC-000001</p>
+                </div>
               </div>
 
-              <div>
-                <label className="erp-label" htmlFor="cnpj">
-                  CNPJ *
-                </label>
-                <input
-                  id="cnpj"
-                  type="text"
-                  placeholder="00.000.000/0001-00"
-                  className="erp-input"
-                  {...register('cnpj', {
-                    onChange: (e) => {
-                      setValue('cnpj', formatCnpj(e.target.value), { shouldValidate: true });
-                    },
-                  })}
-                />
-                {errors.cnpj && <p className="mt-1 text-xs text-red-600">{errors.cnpj.message}</p>}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="erp-label" htmlFor="email">
-                  E-mail da Empresa
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  placeholder="contato@elevatruck.com.br"
-                  className="erp-input"
-                  {...register('email')}
-                />
-                {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
-              </div>
-
-              <div>
-                <label className="erp-label" htmlFor="phone">
-                  Telefone
-                </label>
-                <input
-                  id="phone"
-                  type="text"
-                  placeholder="(11) 99999-9999"
-                  className="erp-input"
-                  {...register('phone')}
-                />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="erp-label" htmlFor="elevaLegalName">
+                    Razão Social *
+                  </label>
+                  <input
+                    id="elevaLegalName"
+                    className="erp-input"
+                    {...register('elevaLegalName')}
+                  />
+                  {errors.elevaLegalName && (
+                    <p className="mt-1 text-xs text-red-600">{errors.elevaLegalName.message}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="erp-label" htmlFor="elevaCnpj">
+                    CNPJ *
+                  </label>
+                  <input
+                    id="elevaCnpj"
+                    placeholder="00.000.000/0001-00"
+                    className="erp-input"
+                    {...register('elevaCnpj', {
+                      onChange: (e) =>
+                        setValue('elevaCnpj', formatCnpj(e.target.value), { shouldValidate: true }),
+                    })}
+                  />
+                  {errors.elevaCnpj && (
+                    <p className="mt-1 text-xs text-red-600">{errors.elevaCnpj.message}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="erp-label" htmlFor="elevaEmail">
+                    E-mail
+                  </label>
+                  <input
+                    id="elevaEmail"
+                    type="email"
+                    placeholder="contato@elevatruck.com.br"
+                    className="erp-input"
+                    {...register('elevaEmail')}
+                  />
+                  {errors.elevaEmail && (
+                    <p className="mt-1 text-xs text-red-600">{errors.elevaEmail.message}</p>
+                  )}
+                </div>
               </div>
             </div>
 
-            <button type="submit" disabled={submitting} className="erp-btn-primary mt-2 w-full">
+            {/* Safe Truck */}
+            <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+              <div className="mb-4 flex items-center gap-3">
+                <div className="overflow-hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1">
+                  <img src="/logo-safe-truck.jpg" alt="Safe Truck" className="h-8 w-auto" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Empresa 2 — Safe Truck
+                  </h2>
+                  <p className="text-xs text-slate-500">Prefixo de pedidos: ST-PC-000001</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="erp-label" htmlFor="safeLegalName">
+                    Razão Social *
+                  </label>
+                  <input id="safeLegalName" className="erp-input" {...register('safeLegalName')} />
+                  {errors.safeLegalName && (
+                    <p className="mt-1 text-xs text-red-600">{errors.safeLegalName.message}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="erp-label" htmlFor="safeCnpj">
+                    CNPJ *
+                  </label>
+                  <input
+                    id="safeCnpj"
+                    placeholder="00.000.000/0001-00"
+                    className="erp-input"
+                    {...register('safeCnpj', {
+                      onChange: (e) =>
+                        setValue('safeCnpj', formatCnpj(e.target.value), { shouldValidate: true }),
+                    })}
+                  />
+                  {errors.safeCnpj && (
+                    <p className="mt-1 text-xs text-red-600">{errors.safeCnpj.message}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="erp-label" htmlFor="safeEmail">
+                    E-mail
+                  </label>
+                  <input
+                    id="safeEmail"
+                    type="email"
+                    placeholder="contato@safetruck.com.br"
+                    className="erp-input"
+                    {...register('safeEmail')}
+                  />
+                  {errors.safeEmail && (
+                    <p className="mt-1 text-xs text-red-600">{errors.safeEmail.message}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" disabled={submitting} className="erp-btn-primary w-full">
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Criar empresa e acessar ERP
+              Ativar Eleva Truck e Safe Truck
             </button>
           </form>
         </div>

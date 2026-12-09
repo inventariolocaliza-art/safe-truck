@@ -11,6 +11,7 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { BrandIntro } from '@/components/ui/brand-intro';
 import { ProSignInAnimation } from '@/components/ui/pro-sign-in-animation';
 
 type AuthMode = 'login' | 'register' | 'reset';
@@ -101,14 +102,11 @@ export function LoginPage() {
         </>
       }
     >
-        <div className="w-full max-w-[420px] space-y-4">
-          <div className="floo-card rise">
-            <div className="floo-brand" aria-label="Eleva Truck e Safe Truck">
-              <img src="/logo-eleva-truck-crop.png" alt="Eleva Truck" className="h-12 w-auto" />
-              <span className="floo-brand-divider" aria-hidden="true" />
-              <img src="/logo-safe-truck-crop.png" alt="Safe Truck" className="h-12 w-auto" />
-            </div>
-            <div className="mb-6">
+        <div className="grid w-full max-w-6xl items-center gap-6 lg:grid-cols-2 lg:gap-12">
+          <BrandIntro />
+          <div className="mx-auto w-full max-w-[420px] space-y-4">
+          <div className="floo-card rise" style={{ animationDelay: '0.9s' }}>
+            <div className="mb-6 text-center">
               <h2 className="text-xl font-semibold text-white">
                 {mode === 'login' && 'Entrar na plataforma'}
                 {mode === 'register' && 'Criar conta de acesso'}
@@ -320,6 +318,7 @@ export function LoginPage() {
                 </button>
               )}
             </div>
+          </div>
           </div>
         </div>
     </ProSignInAnimation>

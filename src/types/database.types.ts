@@ -289,6 +289,123 @@ export interface Database {
         Update: Record<string, never>;
         Relationships: [];
       };
+      customers: {
+        Row: {
+          id: string;
+          company_id: string;
+          person_type: 'PF' | 'PJ';
+          name: string;
+          trade_name: string | null;
+          document: string;
+          email: string | null;
+          phone: string | null;
+          address_json: Json;
+          credit_limit: number;
+          notes: string | null;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          company_id: string;
+          person_type?: 'PF' | 'PJ';
+          name: string;
+          trade_name?: string | null;
+          document: string;
+          email?: string | null;
+          phone?: string | null;
+          address_json?: Json;
+          credit_limit?: number;
+          notes?: string | null;
+          is_active?: boolean;
+        };
+        Update: {
+          person_type?: 'PF' | 'PJ';
+          name?: string;
+          trade_name?: string | null;
+          document?: string;
+          email?: string | null;
+          phone?: string | null;
+          address_json?: Json;
+          credit_limit?: number;
+          notes?: string | null;
+          is_active?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      suppliers: {
+        Row: {
+          id: string;
+          company_id: string;
+          name: string;
+          trade_name: string | null;
+          document: string;
+          email: string | null;
+          phone: string | null;
+          default_payment_terms: string | null;
+          bank_info_json: Json;
+          notes: string | null;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          company_id: string;
+          name: string;
+          trade_name?: string | null;
+          document: string;
+          email?: string | null;
+          phone?: string | null;
+          default_payment_terms?: string | null;
+          bank_info_json?: Json;
+          notes?: string | null;
+          is_active?: boolean;
+        };
+        Update: {
+          name?: string;
+          trade_name?: string | null;
+          document?: string;
+          email?: string | null;
+          phone?: string | null;
+          default_payment_terms?: string | null;
+          bank_info_json?: Json;
+          notes?: string | null;
+          is_active?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      financial_categories: {
+        Row: {
+          id: string;
+          company_id: string;
+          code: string | null;
+          name: string;
+          type: 'payable' | 'receivable' | 'both';
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          company_id: string;
+          code?: string | null;
+          name: string;
+          type: 'payable' | 'receivable' | 'both';
+          is_active?: boolean;
+        };
+        Update: {
+          code?: string | null;
+          name?: string;
+          type?: 'payable' | 'receivable' | 'both';
+          is_active?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -313,6 +430,17 @@ export interface Database {
           p_phone?: string | null;
         };
         Returns: string;
+      };
+      bootstrap_group_companies: {
+        Args: {
+          p_eleva_legal_name: string;
+          p_eleva_cnpj: string;
+          p_safe_legal_name: string;
+          p_safe_cnpj: string;
+          p_eleva_email?: string | null;
+          p_safe_email?: string | null;
+        };
+        Returns: Json;
       };
     };
     Enums: Record<string, never>;

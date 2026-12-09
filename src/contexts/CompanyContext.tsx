@@ -18,12 +18,13 @@ import type {
   UserCompanyMembership,
 } from '@/types/common';
 
-interface CreateCompanyInput {
-  legalName: string;
-  tradeName: string;
-  cnpj: string;
-  email?: string;
-  phone?: string;
+interface BootstrapGroupCompaniesInput {
+  elevaLegalName: string;
+  elevaCnpj: string;
+  elevaEmail?: string;
+  safeLegalName: string;
+  safeCnpj: string;
+  safeEmail?: string;
 }
 
 interface CompanyContextValue {
@@ -36,7 +37,9 @@ interface CompanyContextValue {
   selectCompany: (companyId: string) => void;
   hasPermission: (module: PermissionModule, action: PermissionAction) => boolean;
   refreshCompanies: () => Promise<void>;
-  createCompany: (input: CreateCompanyInput) => Promise<{ companyId?: string; error: string | null }>;
+  bootstrapGroupCompanies: (
+    input: BootstrapGroupCompaniesInput,
+  ) => Promise<{ error: string | null }>;
 }
 
 const CompanyContext = createContext<CompanyContextValue | undefined>(undefined);
@@ -183,25 +186,26 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
     [activeMembership, permissions],
   );
 
-  const createCompany = async (input: CreateCompanyInput) => {
-    const { data, error: rpcError } = await supabase.rpc('create_company_with_admin', {
-      p_legal_name: input.legalName,
-      p_trade_name: input.tradeName,
-      p_cnpj: input.cnpj,
-      p_email: input.email || null,
-      p_phone: input.phone || null,
+  const bootstrapGroupCompanies = async (input: BootstrapGroupCompaniesInput) => {
+    const { data, error: rpcError } = await supabase.rpc('bootstrap_group_companies', {
+      p_eleva_legal_name: input.elevaLegalName,
+      p_eleva_cnpj: input.elevaCnpj,
+      p_eleva_email: input.elevaEmail || null,
+      p_safe_legal_name: input.safeLegalName,
+      p_safe_cnpj: input.safeCnpj,
+      p_safe_email: input.safeEmail || null,
     });
 
     if (rpcError) {
       return { error: rpcError.message };
     }
 
-    if (data) {
-      localStorage.setItem(ACTIVE_COMPANY_KEY, data);
-      await loadMemberships();
+    const result = data as { eleva_company_id?: string } | null;
+    if (result?.eleva_company_id) {
+      localStorage.setItem(ACTIVE_COMPANY_KEY, result.eleva_company_id);
     }
-
-    return { companyId: data ?? undefined, error: null };
+    await loadMemberships();
+    return { error: null };
   };
 
   return (
@@ -216,7 +220,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
         selectCompany,
         hasPermission,
         refreshCompanies: loadMemberships,
-        createCompany,
+        bootstrapGroupCompanies,
       }}
     >
       {children}
