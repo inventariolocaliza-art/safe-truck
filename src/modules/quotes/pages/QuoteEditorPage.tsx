@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, CheckCircle2, ClipboardList, Info, Loader2, Printer, RotateCcw, Save, Send, XCircle } from 'lucide-react';
+import { ArrowLeft, Ban, CheckCircle2, ClipboardList, Info, Link2, Loader2, Printer, RotateCcw, Save, Send, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/contexts/CompanyContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -9,7 +9,9 @@ import { EmptyState } from '@/components/feedback/EmptyState';
 import { QuoteStatusBadge } from '@/modules/quotes/components/QuoteStatusBadge';
 import { QuoteItemsTable } from '@/modules/quotes/components/QuoteItemsTable';
 import { QuoteHistory, QuoteSummary } from '@/modules/quotes/components/QuoteSidePanel';
-import { ActionModal, SendModal, type SendValues } from '@/modules/quotes/components/QuoteModals';
+import { ActionModal, ApprovalLinkModal, SendModal, type SendChannel, type SendValues } from '@/modules/quotes/components/QuoteModals';
+import { ClientResponseCard } from '@/modules/quotes/components/ClientResponseCard';
+import { whatsappUrl } from '@/modules/quotes/approval';
 import { QuotePrint } from '@/modules/quotes/components/QuotePrint';
 import { QUOTE_SETTINGS, addDays, quotesService } from '@/modules/quotes/services/quotesService';
 import { quoteTotals } from '@/modules/quotes/quoteMath';
@@ -43,7 +45,9 @@ const emptyDraft = (): QuoteDraft => ({
   items: [],
 });
 
-type Dialog = null | 'send' | 'approve' | 'reject' | 'reopen' | 'cancel' | 'order';
+type Dialog = null | 'send' | 'approve' | 'reject' | 'reopen' | 'cancel' | 'order' | 'link';
+
+const approvalUrl = (token: string) => `${window.location.origin}/aprovar/${token}`;
 
 export function QuoteEditorPage() {
   const { id } = useParams();
@@ -81,6 +85,7 @@ export function QuoteEditorPage() {
   });
   const [draft, setDraft] = useState<QuoteDraft | null>(isNew ? emptyDraft() : null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [linkSend, setLinkSend] = useState<{ href: string; channel: SendChannel } | null>(null);
 
   useEffect(() => {
     if (isNew) setDraft(emptyDraft());
@@ -126,6 +131,16 @@ export function QuoteEditorPage() {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao atualizar status.'),
   });
 
+  const showLink = useMutation({
+    mutationFn: () => quotesService.createApprovalLink(companyId, id!, userName),
+    onSuccess: (saved) => {
+      afterChange(saved);
+      setLinkSend(null);
+      setDialog('link');
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao gerar link.'),
+  });
+
   const generateOrder = useMutation({
     mutationFn: () => purchaseOrdersService.generateFromQuote(companyId, activeCompany?.trade_name ?? '', id!, userName),
     onSuccess: (created) => {
@@ -146,36 +161,44 @@ export function QuoteEditorPage() {
   const send = useMutation({
     mutationFn: async (v: SendValues) => {
       // Salva alterações pendentes antes de bloquear para edição.
-      const base = dirty ? await quotesService.saveQuote(companyId, { ...draft!, customerEmail: v.email.trim() }, userName, id) : quote!;
-      const note = [`Enviado para ${v.email.trim()}`, v.justification.trim() && `Justificativa de margem: ${v.justification.trim()}`]
+      const email = v.channel === 'email' ? v.email.trim() : draft!.customerEmail;
+      const base = dirty ? await quotesService.saveQuote(companyId, { ...draft!, customerEmail: email }, userName, id) : quote!;
+      const to = v.channel === 'email' ? email : `WhatsApp ${v.phone.trim()}`;
+      const note = [`Enviado para ${to}`, v.justification.trim() && `Justificativa de margem: ${v.justification.trim()}`]
         .filter(Boolean)
         .join(' · ');
-      return quotesService.changeStatus(companyId, base.id, 'sent', userName, note);
+      await quotesService.changeStatus(companyId, base.id, 'sent', userName, note);
+      return quotesService.createApprovalLink(companyId, base.id, userName);
     },
     onSuccess: (saved, v) => {
       afterChange(saved);
-      setDialog(null);
-      toast.success('Orçamento enviado ao cliente.');
       const t = quoteTotals(saved.items, saved.globalDiscountPct);
+      const link = approvalUrl(saved.approvalLink!.token);
       const body = [
         `Olá, ${saved.customerName}.`,
         '',
         `Segue a proposta ${saved.number} — ${saved.title}.`,
         `Total: ${formatCurrencyBRL(t.total)}`,
         `Validade: ${formatDateBR(`${saved.validUntil}T12:00:00`)}`,
-        saved.paymentTerms ? `Pagamento: ${saved.paymentTerms}` : null,
-        saved.deliveryTerms ? `Prazo de entrega: ${saved.deliveryTerms}` : null,
+        '',
+        `Para ver os detalhes e aprovar, acesse: ${link}`,
         '',
         v.message,
         '',
         'Atenciosamente,',
         userName,
         activeCompany?.trade_name ?? '',
-      ]
-        .filter((line) => line !== null)
-        .join('\n');
+      ].join('\n');
       const subject = `Proposta ${saved.number} — ${activeCompany?.trade_name ?? ''}`;
-      window.location.href = `mailto:${encodeURIComponent(v.email.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      setLinkSend({
+        channel: v.channel,
+        href:
+          v.channel === 'email'
+            ? `mailto:${encodeURIComponent(v.email.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+            : whatsappUrl(v.phone, body),
+      });
+      setDialog('link');
+      toast.success('Orçamento enviado. Agora mande o link ao cliente.');
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao enviar.'),
   });
@@ -204,7 +227,7 @@ export function QuoteEditorPage() {
 
   const set = (patch: Partial<QuoteDraft>) => setDraft({ ...draft, ...patch });
   const lowMargin = totals.total > 0 && totals.marginPct < QUOTE_SETTINGS.minMarginPct;
-  const busy = save.isPending || transition.isPending || send.isPending;
+  const busy = save.isPending || transition.isPending || send.isPending || showLink.isPending;
 
   return (
     <div className="space-y-5">
@@ -263,6 +286,12 @@ export function QuoteEditorPage() {
             <button type="button" onClick={() => setDialog('order')} className="erp-btn-primary">
               <ClipboardList className="h-4 w-4" />
               Gerar pedido de compra
+            </button>
+          )}
+          {status === 'sent' && hasPermission('quotes', 'update') && (
+            <button type="button" onClick={() => showLink.mutate()} disabled={showLink.isPending} className="erp-btn-secondary">
+              <Link2 className="h-4 w-4" />
+              Link de aprovação
             </button>
           )}
           {status === 'sent' && hasPermission('quotes', 'approve') && (
@@ -379,7 +408,8 @@ export function QuoteEditorPage() {
       )}
 
       {!isNew && (
-        <div className="max-w-3xl">
+        <div className="max-w-3xl space-y-5">
+          {quote!.clientResponse && <ClientResponseCard response={quote!.clientResponse} />}
           <QuoteHistory history={quote!.history} />
         </div>
       )}
@@ -401,6 +431,14 @@ export function QuoteEditorPage() {
         onClose={() => setDialog(null)}
         onPrint={() => window.print()}
         onConfirm={(v) => send.mutate(v)}
+      />
+      <ApprovalLinkModal
+        open={dialog === 'link' && Boolean(quote?.approvalLink)}
+        link={quote?.approvalLink ? approvalUrl(quote.approvalLink.token) : ''}
+        expiresLabel={quote ? formatDateBR(`${quote.validUntil}T12:00:00`) : ''}
+        sendHref={linkSend?.href ?? null}
+        channel={linkSend?.channel ?? null}
+        onClose={() => setDialog(null)}
       />
       <ActionModal
         open={dialog === 'approve'}

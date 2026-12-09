@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Mail, OctagonAlert, Printer } from 'lucide-react';
+import { Check, Copy, Loader2, Mail, MessageCircle, OctagonAlert, Printer } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { QUOTE_SETTINGS } from '@/modules/quotes/services/quotesService';
+import { isValidBrPhone } from '@/modules/quotes/approval';
 
 /** Confirmação genérica com observação opcional ou obrigatória. */
 export function ActionModal({
@@ -69,13 +70,17 @@ export function ActionModal({
   );
 }
 
+export type SendChannel = 'whatsapp' | 'email';
+
 export interface SendValues {
+  channel: SendChannel;
   email: string;
+  phone: string;
   message: string;
   justification: string;
 }
 
-/** Envio para aprovação do cliente: registra o envio e abre o e-mail com a proposta resumida. */
+/** Envio para aprovação do cliente: registra o envio e gera o link de aprovação. */
 export function SendModal({
   open,
   defaultEmail,
@@ -95,19 +100,39 @@ export function SendModal({
   onPrint: () => void;
   onConfirm: (v: SendValues) => void;
 }) {
-  const [values, setValues] = useState<SendValues>({ email: '', message: '', justification: '' });
+  const [values, setValues] = useState<SendValues>({ channel: 'whatsapp', email: '', phone: '', message: '', justification: '' });
   useEffect(() => {
-    if (open) setValues({ email: defaultEmail, message: 'Ficamos à disposição para qualquer ajuste.', justification: '' });
+    if (open) {
+      setValues({ channel: 'whatsapp', email: defaultEmail, phone: '', message: 'Ficamos à disposição para qualquer ajuste.', justification: '' });
+    }
   }, [open, defaultEmail]);
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim());
-  const blocked = !emailOk || (lowMargin && values.justification.trim().length < 10);
+  const phoneOk = isValidBrPhone(values.phone);
+  const contactOk = values.channel === 'email' ? emailOk : phoneOk;
+  const blocked = !contactOk || (lowMargin && values.justification.trim().length < 10);
+
+  const channelBtn = (c: SendChannel, label: string, Icon: typeof Mail) => (
+    <button
+      type="button"
+      onClick={() => setValues({ ...values, channel: c })}
+      aria-pressed={values.channel === c}
+      className={`flex flex-1 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition ${
+        values.channel === c
+          ? 'border-brand-600 bg-brand-50 text-brand-800 dark:border-cyan-400 dark:bg-cyan-950/40 dark:text-cyan-200'
+          : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:text-slate-300'
+      }`}
+    >
+      <Icon className="h-4 w-4" />
+      {label}
+    </button>
+  );
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       title="Enviar para aprovação do cliente"
-      description="O orçamento fica bloqueado para edição e passa a aguardar a resposta do cliente."
+      description="O cliente recebe um link para ver a proposta e aprovar com foto do rosto. O orçamento fica bloqueado para edição."
     >
       <form
         onSubmit={(e) => {
@@ -135,17 +160,37 @@ export function SendModal({
             />
           </div>
         )}
-        <div>
-          <label className="erp-label" htmlFor="send-email">E-mail do cliente *</label>
-          <input
-            id="send-email"
-            type="email"
-            value={values.email}
-            onChange={(e) => setValues({ ...values, email: e.target.value })}
-            className="erp-input"
-          />
-          {values.email && !emailOk && <p className="mt-1 text-xs text-red-600">E-mail inválido.</p>}
+        <div className="flex gap-2" role="group" aria-label="Canal de envio">
+          {channelBtn('whatsapp', 'WhatsApp', MessageCircle)}
+          {channelBtn('email', 'E-mail', Mail)}
         </div>
+        {values.channel === 'whatsapp' ? (
+          <div>
+            <label className="erp-label" htmlFor="send-phone">WhatsApp do cliente *</label>
+            <input
+              id="send-phone"
+              type="tel"
+              inputMode="tel"
+              placeholder="(41) 99999-9999"
+              value={values.phone}
+              onChange={(e) => setValues({ ...values, phone: e.target.value })}
+              className="erp-input"
+            />
+            {values.phone && !phoneOk && <p className="mt-1 text-xs text-red-600">Informe DDD e número.</p>}
+          </div>
+        ) : (
+          <div>
+            <label className="erp-label" htmlFor="send-email">E-mail do cliente *</label>
+            <input
+              id="send-email"
+              type="email"
+              value={values.email}
+              onChange={(e) => setValues({ ...values, email: e.target.value })}
+              className="erp-input"
+            />
+            {values.email && !emailOk && <p className="mt-1 text-xs text-red-600">E-mail inválido.</p>}
+          </div>
+        )}
         <div>
           <label className="erp-label" htmlFor="send-message">Mensagem</label>
           <textarea
@@ -157,7 +202,7 @@ export function SendModal({
           />
         </div>
         <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
-          Ao confirmar, seu programa de e-mail abre com a proposta resumida. Para anexar o PDF, use{' '}
+          Na próxima tela você abre o {values.channel === 'whatsapp' ? 'WhatsApp' : 'e-mail'} com a mensagem e o link prontos. Se quiser anexar o PDF, use{' '}
           <button type="button" onClick={onPrint} className="inline-flex items-center gap-1 font-semibold text-brand-700 underline dark:text-cyan-300">
             <Printer className="h-3 w-3" />
             Imprimir proposta
@@ -169,11 +214,67 @@ export function SendModal({
             Voltar
           </button>
           <button type="submit" disabled={blocked || pending} className="erp-btn-primary">
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-            Enviar ao cliente
+            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : values.channel === 'whatsapp' ? <MessageCircle className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
+            Gerar link de aprovação
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+/** Link pronto: o próprio usuário abre o WhatsApp/e-mail (clique dele, sem bloqueio de pop-up). */
+export function ApprovalLinkModal({
+  open,
+  link,
+  expiresLabel,
+  sendHref,
+  channel,
+  onClose,
+}: {
+  open: boolean;
+  link: string;
+  expiresLabel: string;
+  sendHref: string | null;
+  channel: SendChannel | null;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (open) setCopied(false);
+  }, [open]);
+
+  return (
+    <Modal open={open} onClose={onClose} title="Link de aprovação pronto" description={`Uso único, válido até ${expiresLabel}.`}>
+      <div className="space-y-4">
+        <div className="flex gap-2">
+          <input readOnly value={link} className="erp-input font-mono text-xs" aria-label="Link de aprovação" onFocus={(e) => e.target.select()} />
+          <button
+            type="button"
+            className="erp-btn-secondary shrink-0"
+            onClick={() => {
+              void navigator.clipboard.writeText(link).then(() => setCopied(true));
+            }}
+          >
+            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {copied ? 'Copiado' : 'Copiar'}
+          </button>
+        </div>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          O cliente abre o link no celular, confere a proposta e aprova informando nome, CPF e uma foto do rosto tirada na hora. A resposta aparece aqui no orçamento.
+        </p>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="erp-btn-secondary">
+            Fechar
+          </button>
+          {sendHref && (
+            <a href={sendHref} target="_blank" rel="noopener noreferrer" className="erp-btn-primary bg-emerald-600 hover:bg-emerald-700">
+              {channel === 'email' ? <Mail className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" />}
+              {channel === 'email' ? 'Abrir e-mail' : 'Abrir WhatsApp'}
+            </a>
+          )}
+        </div>
+      </div>
     </Modal>
   );
 }

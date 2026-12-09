@@ -57,6 +57,26 @@ function loadDemoSuppliers(companyId: string): SupplierRow[] {
   return seeded;
 }
 
+/* shortcut: idem para as categorias financeiras (usadas pelo Financeiro), com as mesmas da migração 0002. */
+const demoCategoriesKey = (companyId: string) => `elevatruck-demo-fin-categories:${companyId}`;
+
+function loadDemoCategories(companyId: string): FinancialCategoryRow[] {
+  const raw = localStorage.getItem(demoCategoriesKey(companyId));
+  if (raw) return JSON.parse(raw) as FinancialCategoryRow[];
+  const now = new Date().toISOString();
+  const seeded = (
+    [
+      ['1.01', 'Prestação de Serviços / Vendas', 'receivable'],
+      ['2.01', 'Compra de Materiais e Peças', 'payable'],
+      ['2.02', 'Combustível e Frota', 'payable'],
+      ['2.03', 'Despesas de Funcionários', 'payable'],
+      ['2.04', 'Despesas Administrativas', 'payable'],
+    ] as const
+  ).map(([code, name, type]) => ({ id: crypto.randomUUID(), company_id: companyId, code, name, type, is_active: true, created_at: now, updated_at: now }));
+  localStorage.setItem(demoCategoriesKey(companyId), JSON.stringify(seeded));
+  return seeded;
+}
+
 export const settingsService = {
   // ---- EMPRESAS ----
   async updateCompany(
@@ -258,6 +278,7 @@ export const settingsService = {
 
   // ---- CATEGORIAS FINANCEIRAS ----
   async listFinancialCategories(companyId: string) {
+    if (DEMO_ENABLED) return loadDemoCategories(companyId).sort((a, b) => (a.code ?? '').localeCompare(b.code ?? '') || a.name.localeCompare(b.name, 'pt-BR'));
     const { data, error } = await supabase
       .from('financial_categories')
       .select('*')
@@ -284,6 +305,19 @@ export const settingsService = {
       type: payload.type,
       is_active: payload.is_active ?? true,
     };
+    if (DEMO_ENABLED) {
+      const rows = loadDemoCategories(companyId);
+      if (rows.some((r) => r.name.toLowerCase() === updateBody.name.toLowerCase() && r.id !== payload.id)) {
+        throw new Error('Já existe uma categoria com este nome.');
+      }
+      const existing = rows.find((r) => r.id === payload.id);
+      const now = new Date().toISOString();
+      const saved: FinancialCategoryRow = existing
+        ? { ...existing, ...updateBody, updated_at: now }
+        : { ...updateBody, id: crypto.randomUUID(), company_id: companyId, created_at: now, updated_at: now };
+      localStorage.setItem(demoCategoriesKey(companyId), JSON.stringify(existing ? rows.map((r) => (r.id === saved.id ? saved : r)) : [...rows, saved]));
+      return saved;
+    }
     if (payload.id) {
       const { data, error } = await supabase
         .from('financial_categories')

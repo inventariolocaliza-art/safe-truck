@@ -16,6 +16,7 @@ import { QuoteEditorPage } from '@/modules/quotes/pages/QuoteEditorPage';
 import { InventoryPage } from '@/modules/inventory/pages/InventoryPage';
 import { PurchaseOrdersPage } from '@/modules/purchaseOrders/pages/PurchaseOrdersPage';
 import { PurchaseOrderPage } from '@/modules/purchaseOrders/pages/PurchaseOrderPage';
+import { ClientApprovalPage } from '@/modules/quotes/pages/ClientApprovalPage';
 import { SettingsPage } from '@/modules/settings/pages/SettingsPage';
 import { PurchasesPage } from '@/modules/purchases/pages/PurchasesPage';
 import { PurchaseEditorPage } from '@/modules/purchases/pages/PurchaseEditorPage';
@@ -31,6 +32,7 @@ export function App() {
             <BrowserRouter>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/aprovar/:token" element={<ClientApprovalPage />} />
 
                 <Route element={<AuthGuard />}>
                   <Route path="/onboarding" element={<CompanyOnboardingPage />} />
