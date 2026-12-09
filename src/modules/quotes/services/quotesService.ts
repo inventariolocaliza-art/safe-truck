@@ -1,4 +1,5 @@
 import { quoteTotals, round2 } from '@/modules/quotes/quoteMath';
+import { CONSENT_TEXT, isLinkExpired, linkExpiresAt, maskCpf, onlyDigits, validateClientResponse, type ClientResponseInput } from '@/modules/quotes/approval';
 import {
   STATUS_LABEL,
   STATUS_TRANSITIONS,
@@ -208,7 +209,11 @@ export const quotesService = {
     if (to === 'draft') {
       quote.decidedAt = null;
       quote.rejectionReason = null;
+      quote.clientResponse = null;
     }
+    // Decisão manual ou cancelamento invalida o link; reabrir apaga link e resposta anteriores.
+    if (to === 'draft') quote.approvalLink = null;
+    else if (to !== 'sent' && quote.approvalLink && !quote.approvalLink.usedAt) quote.approvalLink = { ...quote.approvalLink, usedAt: now };
     const summary =
       to === 'sent'
         ? 'Enviado ao cliente para aprovação'
@@ -216,6 +221,73 @@ export const quotesService = {
           ? 'Reaberto para revisão'
           : `Status: ${STATUS_LABEL[from]} → ${STATUS_LABEL[to]}`;
     quote.history.push(entry(userName, to === 'sent' ? 'sent' : 'status', summary, note?.trim() ? [note.trim()] : []));
+    persist(companyId, store);
+    return quote;
+  },
+
+  /** Gera (ou reaproveita) o link público de aprovação de um orçamento enviado. */
+  async createApprovalLink(companyId: string, id: string, userName: string): Promise<Quote> {
+    const store = load(companyId);
+    const quote = store.quotes.find((q) => q.id === id);
+    if (!quote) throw new Error('Orçamento não encontrado.');
+    if (quote.status !== 'sent') throw new Error('O link só pode ser gerado para orçamento aguardando o cliente.');
+    if (quote.approvalLink && !quote.approvalLink.usedAt && !isLinkExpired(quote.approvalLink.expiresAt)) return quote;
+    const expiresAt = linkExpiresAt(quote.validUntil);
+    if (isLinkExpired(expiresAt)) throw new Error('A validade do orçamento já passou. Reabra e ajuste a validade.');
+    quote.approvalLink = { token: crypto.randomUUID(), createdAt: nowIso(), expiresAt };
+    quote.history.push(entry(userName, 'sent', 'Link de aprovação gerado', [`Válido até ${dateBR(quote.validUntil)}`]));
+    persist(companyId, store);
+    return quote;
+  },
+
+  /** Página pública: encontra o orçamento pelo token (sem login). */
+  async getByApprovalToken(token: string): Promise<{ companyId: string; quote: Quote }> {
+    // shortcut: no modo demonstração procura nos dados deste navegador; com o Supabase vira a função get_quote_for_approval.
+    for (const key of Object.keys(localStorage).filter((k) => k.startsWith('elevatruck-demo-quotes:'))) {
+      const companyId = key.slice('elevatruck-demo-quotes:'.length);
+      const quote = load(companyId).quotes.find((q) => q.approvalLink?.token === token);
+      if (quote) return { companyId, quote };
+    }
+    throw new Error('Link inválido.');
+  },
+
+  /** Resposta do cliente pelo link: aprova (com foto, nome e CPF) ou recusa (com motivo). */
+  async respondByToken(token: string, input: ClientResponseInput, userAgent: string): Promise<Quote> {
+    const { companyId } = await this.getByApprovalToken(token);
+    const store = load(companyId);
+    const quote = store.quotes.find((q) => q.approvalLink?.token === token);
+    if (!quote || quote.status !== 'sent' || quote.approvalLink!.usedAt) throw new Error('Esta proposta já foi respondida ou não está mais disponível.');
+    if (isLinkExpired(quote.approvalLink!.expiresAt)) throw new Error('O prazo para responder esta proposta terminou.');
+    const error = validateClientResponse(input);
+    if (error) throw new Error(error);
+
+    const now = nowIso();
+    const approved = input.decision === 'approved';
+    const signer = input.signerName.trim().replace(/\s+/g, ' ');
+    quote.status = input.decision;
+    quote.decidedAt = now;
+    quote.updatedAt = now;
+    quote.rejectionReason = approved ? null : input.note.trim();
+    quote.clientResponse = {
+      decision: input.decision,
+      signerName: signer,
+      signerCpf: approved ? onlyDigits(input.signerCpf) : '',
+      selfie: approved ? input.selfie : null,
+      note: input.note.trim(),
+      consentText: approved ? CONSENT_TEXT : '',
+      at: now,
+      userAgent,
+    };
+    // Link de uso único: fica marcado como usado para mostrar "já respondida" a quem abrir de novo.
+    quote.approvalLink = { ...quote.approvalLink!, usedAt: now };
+    quote.history.push(
+      entry(
+        signer,
+        'status',
+        approved ? 'Aprovado pelo cliente pelo link' : 'Recusado pelo cliente pelo link',
+        approved ? [`Assinado por ${signer} · CPF ${maskCpf(input.signerCpf)}`, 'Foto do rosto registrada'] : [input.note.trim()],
+      ),
+    );
     persist(companyId, store);
     return quote;
   },

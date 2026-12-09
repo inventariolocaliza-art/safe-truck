@@ -22,102 +22,143 @@ export function QuotePrint({
   totals: ReturnType<typeof quoteTotals>;
 }) {
   const logo = getCompanyLogo(company);
+  const contact = [company?.email, company?.phone].filter(Boolean).join('  ·  ');
+  const hasTerms = draft.paymentTerms || draft.deliveryTerms || draft.notes;
+
   return (
-    <div className="quote-print text-[12px] text-black">
-      <header className="flex items-start justify-between border-b-2 border-black pb-4">
+    <div className="quote-print text-[11.5px] leading-relaxed text-slate-800">
+      {/* Faixa de marca */}
+      <div className="h-1.5 bg-[#1e3a8a]" />
+
+      <header className="flex items-start justify-between px-10 pt-8">
         <div className="flex items-center gap-4">
-          <img src={logo.src} alt={logo.alt} className="h-14 w-auto" />
+          <img src={logo.src} alt={logo.alt} className="h-16 w-auto" />
           <div>
-            <p className="text-base font-bold">{company?.legal_name}</p>
-            {company && <p>CNPJ {formatCnpj(company.cnpj)}</p>}
-            {company?.email && <p>{company.email}</p>}
+            <p className="text-[17px] font-bold text-slate-900">{company?.legal_name}</p>
+            {company && <p className="text-slate-500">CNPJ {formatCnpj(company.cnpj)}</p>}
+            {contact && <p className="text-slate-500">{contact}</p>}
           </div>
         </div>
         <div className="text-right">
-          <p className="text-lg font-bold">Proposta comercial</p>
-          <p className="font-mono">{number}</p>
-          <p>Emissão: {formatDateBR(issuedAt)}</p>
-          <p>Validade: {formatDateBR(`${draft.validUntil}T12:00:00`)}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#1e3a8a]">Proposta comercial</p>
+          <p className="mt-1 font-mono text-[20px] font-bold text-slate-900">{number}</p>
         </div>
       </header>
 
-      <section className="mt-4">
-        <p>
-          <strong>Cliente:</strong> {draft.customerName}
-        </p>
-        {draft.customerEmail && (
-          <p>
-            <strong>E-mail:</strong> {draft.customerEmail}
-          </p>
-        )}
-        <p className="mt-2 text-sm font-semibold">{draft.title}</p>
-      </section>
+      <main className="px-10">
+        {/* Cliente + datas */}
+        <section className="mt-8 grid grid-cols-[1fr_auto] gap-6 rounded-lg bg-slate-50 px-5 py-4">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Preparado para</p>
+            <p className="mt-0.5 text-[14px] font-semibold text-slate-900">{draft.customerName}</p>
+            {draft.customerEmail && <p className="text-slate-600">{draft.customerEmail}</p>}
+          </div>
+          <div className="grid grid-cols-2 gap-6 text-right">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Emissão</p>
+              <p className="mt-0.5 font-semibold text-slate-900">{formatDateBR(issuedAt)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Válida até</p>
+              <p className="mt-0.5 font-semibold text-slate-900">{formatDateBR(`${draft.validUntil}T12:00:00`)}</p>
+            </div>
+          </div>
+        </section>
 
-      <table className="mt-4 w-full border-collapse">
-        <thead>
-          <tr className="border-b border-black text-left">
-            <th className="py-1.5">#</th>
-            <th className="py-1.5">Descrição</th>
-            <th className="py-1.5 text-right">Qtd</th>
-            <th className="py-1.5">Unid.</th>
-            <th className="py-1.5 text-right">Preço unit.</th>
-            <th className="py-1.5 text-right">Desc.</th>
-            <th className="py-1.5 text-right">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {draft.items.map((item, i) => (
-            <tr key={item.id} className="border-b border-gray-300">
-              <td className="py-1.5">{i + 1}</td>
-              <td className="py-1.5">{item.description}</td>
-              <td className="py-1.5 text-right">{item.quantity.toLocaleString('pt-BR')}</td>
-              <td className="py-1.5">{item.unit}</td>
-              <td className="py-1.5 text-right">{formatCurrencyBRL(item.unitPrice)}</td>
-              <td className="py-1.5 text-right">{item.discountPct ? `${item.discountPct.toLocaleString('pt-BR')}%` : '—'}</td>
-              <td className="py-1.5 text-right">{formatCurrencyBRL(totals.lines[i]?.total ?? 0)}</td>
+        {draft.title && <h1 className="mt-7 text-[15px] font-bold text-slate-900">{draft.title}</h1>}
+
+        {/* Itens */}
+        <table className="mt-3 w-full border-collapse">
+          <thead>
+            <tr className="bg-[#1e3a8a] text-left text-[10px] uppercase tracking-wider text-white">
+              <th className="w-8 rounded-l-md px-3 py-2 font-semibold">#</th>
+              <th className="px-3 py-2 font-semibold">Descrição</th>
+              <th className="px-3 py-2 text-right font-semibold">Qtd</th>
+              <th className="px-3 py-2 text-right font-semibold">Preço unit.</th>
+              <th className="px-3 py-2 text-right font-semibold">Desc.</th>
+              <th className="rounded-r-md px-3 py-2 text-right font-semibold">Total</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {draft.items.map((item, i) => (
+              <tr key={item.id} className="border-b border-slate-200 even:bg-slate-50">
+                <td className="px-3 py-2.5 text-slate-400">{String(i + 1).padStart(2, '0')}</td>
+                <td className="px-3 py-2.5 font-medium text-slate-900">{item.description}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                  {item.quantity.toLocaleString('pt-BR')} <span className="text-slate-500">{item.unit}</span>
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right">{formatCurrencyBRL(item.unitPrice)}</td>
+                <td className="px-3 py-2.5 text-right text-slate-500">
+                  {item.discountPct ? `${item.discountPct.toLocaleString('pt-BR')}%` : '—'}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-slate-900">
+                  {formatCurrencyBRL(totals.lines[i]?.total ?? 0)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
 
-      <div className="ml-auto mt-3 w-64">
-        <p className="flex justify-between">
-          <span>Subtotal</span>
-          <span>{formatCurrencyBRL(totals.subtotal)}</span>
-        </p>
-        {totals.globalDiscount > 0 && (
-          <p className="flex justify-between">
-            <span>Desconto ({draft.globalDiscountPct.toLocaleString('pt-BR')}%)</span>
-            <span>− {formatCurrencyBRL(totals.globalDiscount)}</span>
+        {/* Totais */}
+        <div className="ml-auto mt-4 w-72">
+          <p className="flex justify-between px-3 py-1 text-slate-600">
+            <span>Subtotal</span>
+            <span>{formatCurrencyBRL(totals.subtotal)}</span>
           </p>
-        )}
-        <p className="mt-1 flex justify-between border-t border-black pt-1 text-sm font-bold">
-          <span>Total</span>
-          <span>{formatCurrencyBRL(totals.total)}</span>
-        </p>
-      </div>
+          {totals.globalDiscount > 0 && (
+            <p className="flex justify-between px-3 py-1 text-slate-600">
+              <span>Desconto ({draft.globalDiscountPct.toLocaleString('pt-BR')}%)</span>
+              <span>− {formatCurrencyBRL(totals.globalDiscount)}</span>
+            </p>
+          )}
+          <div className="mt-2 flex items-center justify-between rounded-lg bg-[#1e3a8a] px-4 py-3 text-white">
+            <span className="text-[10px] font-semibold uppercase tracking-wider">Valor total</span>
+            <span className="text-[18px] font-bold">{formatCurrencyBRL(totals.total)}</span>
+          </div>
+        </div>
 
-      <section className="mt-6 space-y-1">
-        {draft.paymentTerms && (
-          <p>
-            <strong>Condições de pagamento:</strong> {draft.paymentTerms}
-          </p>
+        {/* Condições */}
+        {hasTerms && (
+          <section className="mt-8 break-inside-avoid border-l-4 border-[#1e3a8a] pl-4">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Condições</p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+              {draft.paymentTerms && (
+                <>
+                  <dt className="font-semibold text-slate-900">Pagamento</dt>
+                  <dd>{draft.paymentTerms}</dd>
+                </>
+              )}
+              {draft.deliveryTerms && (
+                <>
+                  <dt className="font-semibold text-slate-900">Entrega</dt>
+                  <dd>{draft.deliveryTerms}</dd>
+                </>
+              )}
+              {draft.notes && (
+                <>
+                  <dt className="font-semibold text-slate-900">Observações</dt>
+                  <dd className="whitespace-pre-line">{draft.notes}</dd>
+                </>
+              )}
+            </dl>
+          </section>
         )}
-        {draft.deliveryTerms && (
-          <p>
-            <strong>Prazo de entrega:</strong> {draft.deliveryTerms}
-          </p>
-        )}
-        {draft.notes && (
-          <p className="whitespace-pre-line">
-            <strong>Observações:</strong> {draft.notes}
-          </p>
-        )}
-      </section>
 
-      <footer className="mt-16 grid grid-cols-2 gap-12 text-center">
-        <div className="border-t border-black pt-1">{company?.trade_name}</div>
-        <div className="border-t border-black pt-1">Aceite do cliente — data e assinatura</div>
+        {/* Assinaturas */}
+        <section className="mt-20 grid break-inside-avoid grid-cols-2 gap-16 text-center text-slate-600">
+          <div className="border-t border-slate-400 pt-2">
+            <p className="font-semibold text-slate-900">{company?.trade_name}</p>
+            <p className="text-[10px]">Responsável comercial</p>
+          </div>
+          <div className="border-t border-slate-400 pt-2">
+            <p className="font-semibold text-slate-900">{draft.customerName}</p>
+            <p className="text-[10px]">Aceite do cliente — data e assinatura</p>
+          </div>
+        </section>
+      </main>
+
+      <footer className="mt-12 px-10 pb-8 text-center text-[9.5px] text-slate-400">
+        Proposta {number} · válida até {formatDateBR(`${draft.validUntil}T12:00:00`)} · valores em reais (R$)
       </footer>
     </div>
   );

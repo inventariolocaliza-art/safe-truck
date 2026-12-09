@@ -58,6 +58,29 @@ export interface Quote {
   updatedAt: string;
   createdBy: string;
   history: QuoteHistoryEntry[];
+  /** Link público de aprovação (ativo só enquanto o orçamento aguarda o cliente). */
+  approvalLink?: ApprovalLink | null;
+  /** Resposta dada pelo próprio cliente no link, com a evidência de quem respondeu. */
+  clientResponse?: ClientResponse | null;
+}
+
+export interface ApprovalLink {
+  token: string;
+  createdAt: string;
+  expiresAt: string;
+  /** Preenchido quando o cliente responde: o link é de uso único. */
+  usedAt?: string | null;
+}
+
+export interface ClientResponse {
+  decision: 'approved' | 'rejected';
+  signerName: string;
+  signerCpf: string;
+  selfie: string | null;
+  note: string;
+  consentText: string;
+  at: string;
+  userAgent: string;
 }
 
 /** Campos editáveis de um orçamento (o resto é controlado pelo sistema). */

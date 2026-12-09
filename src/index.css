@@ -475,8 +475,16 @@
 }
 
 @media print {
+  /* margem 0 remove cabeçalho/rodapé do navegador (data, URL); o respiro vem do padding do componente */
   @page {
-    margin: 16mm;
+    size: A4;
+    margin: 0;
+  }
+
+  .quote-print,
+  .quote-print * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   body * {
