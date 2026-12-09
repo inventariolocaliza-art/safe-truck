@@ -261,23 +261,21 @@
   }
 }
 
-/* Lockup das duas marcas (versões brancas com fundo transparente em /public). */
+/* Faixa branca no topo do card com os dois logos coloridos. */
 .floo-brand {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 28px;
-  padding-bottom: 12px;
-}
-
-.floo-logo {
-  width: auto;
-  object-fit: contain;
-  opacity: 0.95;
+  margin: -28px -28px 24px;
+  border-radius: 19px 19px 0 0;
+  background: #fff;
+  padding: 18px 28px;
+  box-shadow: inset 0 -1px 0 rgba(2, 238, 255, 0.35);
 }
 
 .floo-brand-divider {
   width: 1px;
-  height: 44px;
-  background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.35), transparent);
+  height: 40px;
+  background: #e2e8f0;
 }

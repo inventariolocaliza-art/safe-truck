@@ -102,12 +102,12 @@ export function LoginPage() {
       }
     >
         <div className="w-full max-w-[420px] space-y-4">
-          <div className="floo-brand rise" aria-label="Eleva Truck e Safe Truck">
-            <img src="/logo-eleva-truck-white.png" alt="Eleva Truck" className="floo-logo h-14" />
-            <span className="floo-brand-divider" aria-hidden="true" />
-            <img src="/logo-safe-truck-white.png" alt="Safe Truck" className="floo-logo h-14" />
-          </div>
           <div className="floo-card rise">
+            <div className="floo-brand" aria-label="Eleva Truck e Safe Truck">
+              <img src="/logo-eleva-truck-crop.png" alt="Eleva Truck" className="h-12 w-auto" />
+              <span className="floo-brand-divider" aria-hidden="true" />
+              <img src="/logo-safe-truck-crop.png" alt="Safe Truck" className="h-12 w-auto" />
+            </div>
             <div className="mb-6">
               <h2 className="text-xl font-semibold text-white">
                 {mode === 'login' && 'Entrar na plataforma'}
