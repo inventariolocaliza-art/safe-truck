@@ -273,6 +273,7 @@ export const quotesService = {
       signerName: signer,
       signerCpf: approved ? onlyDigits(input.signerCpf) : '',
       selfie: approved ? input.selfie : null,
+      signature: approved ? input.signature : null,
       note: input.note.trim(),
       consentText: approved ? CONSENT_TEXT : '',
       at: now,
@@ -285,7 +286,7 @@ export const quotesService = {
         signer,
         'status',
         approved ? 'Aprovado pelo cliente pelo link' : 'Recusado pelo cliente pelo link',
-        approved ? [`Assinado por ${signer} · CPF ${maskCpf(input.signerCpf)}`, 'Foto do rosto registrada'] : [input.note.trim()],
+        approved ? [`Assinado por ${signer} · CPF ${maskCpf(input.signerCpf)}`, 'Foto do rosto e assinatura registradas'] : [input.note.trim()],
       ),
     );
     persist(companyId, store);

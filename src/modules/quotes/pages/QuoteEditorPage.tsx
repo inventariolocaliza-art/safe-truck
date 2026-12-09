@@ -420,6 +420,7 @@ export function QuoteEditorPage() {
         issuedAt={quote?.createdAt ?? new Date().toISOString()}
         draft={draft}
         totals={totals}
+        clientResponse={quote?.clientResponse}
       />
 
       <SendModal

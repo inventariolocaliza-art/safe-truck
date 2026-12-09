@@ -5,7 +5,7 @@ import type { ClientResponse } from '@/modules/quotes/types';
 const device = (ua: string) =>
   /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : 'Outro';
 
-/** Evidência da resposta do cliente dada pelo link (foto, nome, CPF, data e aparelho). */
+/** Evidência da resposta do cliente dada pelo link (foto, assinatura, nome, CPF, data e aparelho). */
 export function ClientResponseCard({ response }: { response: ClientResponse }) {
   const approved = response.decision === 'approved';
   const Icon = approved ? CheckCircle2 : XCircle;
@@ -49,6 +49,14 @@ export function ClientResponseCard({ response }: { response: ClientResponse }) {
             <dt className="text-xs text-slate-500">Aparelho</dt>
             <dd className="text-slate-900 dark:text-white" title={response.userAgent}>{device(response.userAgent)}</dd>
           </div>
+          {response.signature && (
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-slate-500">Assinatura</dt>
+              <dd>
+                <img src={response.signature} alt={`Assinatura de ${response.signerName}`} className="mt-1 h-20 w-auto max-w-full rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700" />
+              </dd>
+            </div>
+          )}
           {response.note && (
             <div className="sm:col-span-2">
               <dt className="text-xs text-slate-500">{approved ? 'Comentário' : 'Motivo da recusa'}</dt>

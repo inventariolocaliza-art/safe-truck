@@ -18,14 +18,15 @@ assert.equal(isLinkExpired(linkExpiresAt('2026-12-24'), new Date('2026-12-25T00:
 assert.equal(whatsappUrl('Olá & até'), 'https://web.whatsapp.com/send?text=Ol%C3%A1%20%26%20at%C3%A9');
 
 // Resposta do cliente
-const ok = { decision: 'approved' as const, signerName: 'Ana Souza', signerCpf: '529.982.247-25', selfie: 'data:image/jpeg;base64,AAA', consent: true, note: '' };
+const ok = { decision: 'approved' as const, signerName: 'Ana Souza', signerCpf: '529.982.247-25', selfie: 'data:image/jpeg;base64,AAA', signature: 'data:image/png;base64,AAA', consent: true, note: '' };
 assert.equal(validateClientResponse(ok), null);
 assert.match(validateClientResponse({ ...ok, signerName: 'Ana' }) ?? '', /nome completo/);
 assert.match(validateClientResponse({ ...ok, signerCpf: '123' }) ?? '', /CPF/);
 assert.match(validateClientResponse({ ...ok, selfie: null }) ?? '', /foto/);
+assert.match(validateClientResponse({ ...ok, signature: null }) ?? '', /Assine/);
 assert.match(validateClientResponse({ ...ok, consent: false }) ?? '', /autorizar/);
 // Recusa não exige foto nem CPF, mas exige motivo
-assert.equal(validateClientResponse({ ...ok, decision: 'rejected', selfie: null, signerCpf: '', consent: false, note: 'Preço acima' }), null);
+assert.equal(validateClientResponse({ ...ok, decision: 'rejected', selfie: null, signature: null, signerCpf: '', consent: false, note: 'Preço acima' }), null);
 assert.match(validateClientResponse({ ...ok, decision: 'rejected', note: '' }) ?? '', /motivo/);
 
 console.log('approval: todos os testes passaram');

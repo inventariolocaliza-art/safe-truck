@@ -2,7 +2,7 @@ import type { CompanyRow } from '@/types/common';
 import { getCompanyLogo } from '@/utils/companyBrand';
 import { formatCnpj, formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 import type { quoteTotals } from '@/modules/quotes/quoteMath';
-import type { QuoteDraft } from '@/modules/quotes/types';
+import type { ClientResponse, QuoteDraft } from '@/modules/quotes/types';
 
 /**
  * Proposta para o cliente (impressão / "Salvar como PDF"). Fica oculta na tela e é a única
@@ -14,15 +14,18 @@ export function QuotePrint({
   issuedAt,
   draft,
   totals,
+  clientResponse,
 }: {
   company: CompanyRow | null;
   number: string;
   issuedAt: string;
   draft: QuoteDraft;
   totals: ReturnType<typeof quoteTotals>;
+  clientResponse?: ClientResponse | null;
 }) {
   const logo = getCompanyLogo(company);
   const contact = [company?.email, company?.phone].filter(Boolean).join('  ·  ');
+  const accepted = clientResponse?.decision === 'approved' ? clientResponse : null;
   const hasTerms = draft.paymentTerms || draft.deliveryTerms || draft.notes;
 
   return (
@@ -145,14 +148,19 @@ export function QuotePrint({
         )}
 
         {/* Assinaturas */}
-        <section className="mt-20 grid break-inside-avoid grid-cols-2 gap-16 text-center text-slate-600">
+        <section className="mt-20 grid break-inside-avoid grid-cols-2 items-end gap-16 text-center text-slate-600">
           <div className="border-t border-slate-400 pt-2">
             <p className="font-semibold text-slate-900">{company?.trade_name}</p>
             <p className="text-[10px]">Responsável comercial</p>
           </div>
-          <div className="border-t border-slate-400 pt-2">
-            <p className="font-semibold text-slate-900">{draft.customerName}</p>
-            <p className="text-[10px]">Aceite do cliente — data e assinatura</p>
+          <div>
+            {accepted?.signature && <img src={accepted.signature} alt={`Assinatura de ${accepted.signerName}`} className="mx-auto -mb-2 h-16 w-auto" />}
+            <div className="border-t border-slate-400 pt-2">
+              <p className="font-semibold text-slate-900">{accepted?.signerName ?? draft.customerName}</p>
+              <p className="text-[10px]">
+                {accepted ? `Aprovado eletronicamente em ${new Date(accepted.at).toLocaleString('pt-BR')}` : 'Aceite do cliente — data e assinatura'}
+              </p>
+            </div>
           </div>
         </section>
       </main>

@@ -1,5 +1,5 @@
 -- ============================================================================
--- ELEVA TRUCK & SAFE TRUCK ERP — Migration 0006:
+-- ELEVA TRUCK & SAFE TRUCK ERP — Migration 0007:
 -- Módulo Financeiro: contas a pagar/receber com baixa e estorno, faturamento (NF-e/NFS-e emitidas
 -- pelo provedor fiscal ou registradas de fora) e histórico legível.
 -- Espelha src/modules/financial (types.ts, financeMath.ts, financialService.ts).

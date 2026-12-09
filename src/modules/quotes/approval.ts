@@ -8,12 +8,14 @@ export interface ClientResponseInput {
   signerCpf: string;
   /** Foto do rosto (data URL JPEG) tirada pela câmera no momento da aprovação. */
   selfie: string | null;
+  /** Assinatura desenhada na tela (data URL PNG). */
+  signature: string | null;
   consent: boolean;
   note: string;
 }
 
 export const CONSENT_TEXT =
-  'Autorizo o registro da minha foto, nome e CPF exclusivamente como comprovação desta aprovação, ' +
+  'Autorizo o registro da minha foto, assinatura, nome e CPF exclusivamente como comprovação desta aprovação, ' +
   'conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).';
 
 export const onlyDigits = (v: string) => v.replace(/\D/g, '');
@@ -47,6 +49,7 @@ export function validateClientResponse(input: ClientResponseInput): string | nul
   }
   if (!isValidCpf(input.signerCpf)) return 'CPF inválido.';
   if (!input.selfie?.startsWith('data:image/')) return 'Tire a foto do rosto para confirmar a aprovação.';
+  if (!input.signature?.startsWith('data:image/png')) return 'Assine no quadro para confirmar a aprovação.';
   if (!input.consent) return 'É preciso autorizar o registro da foto para aprovar.';
   return null;
 }

@@ -6,6 +6,7 @@ import { quotesService } from '@/modules/quotes/services/quotesService';
 import { lineTotals, quoteTotals } from '@/modules/quotes/quoteMath';
 import { CONSENT_TEXT, isLinkExpired, validateClientResponse, type ClientDecision } from '@/modules/quotes/approval';
 import { SelfieCapture } from '@/modules/quotes/components/SelfieCapture';
+import { SignaturePad } from '@/modules/quotes/components/SignaturePad';
 import { demoMemberships } from '@/lib/demoAuth';
 import { getCompanyLogo } from '@/utils/companyBrand';
 import { formatCpfCnpj, formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
@@ -38,13 +39,14 @@ function Notice({ icon: Icon, tone, title, text }: { icon: typeof Clock; tone: s
   );
 }
 
-/** Página pública (sem login) em que o cliente vê a proposta e aprova com foto do rosto. */
+/** Página pública (sem login) em que o cliente vê a proposta e aprova com foto do rosto e assinatura. */
 export function ClientApprovalPage() {
   const { token = '' } = useParams();
   const [mode, setMode] = useState<ClientDecision | null>(null);
   const [name, setName] = useState('');
   const [cpf, setCpf] = useState('');
   const [selfie, setSelfie] = useState<string | null>(null);
+  const [signature, setSignature] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export function ClientApprovalPage() {
 
   const respond = useMutation({
     mutationFn: () =>
-      quotesService.respondByToken(token, { decision: mode!, signerName: name, signerCpf: cpf, selfie, consent, note }, navigator.userAgent),
+      quotesService.respondByToken(token, { decision: mode!, signerName: name, signerCpf: cpf, selfie, signature, consent, note }, navigator.userAgent),
     onSuccess: () => void refetch(),
     onError: (err) => setError(err instanceof Error ? err.message : 'Não foi possível registrar sua resposta.'),
   });
@@ -113,7 +115,7 @@ export function ClientApprovalPage() {
   const totals = quoteTotals(quote.items, quote.globalDiscountPct);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const problem = validateClientResponse({ decision: mode!, signerName: name, signerCpf: cpf, selfie, consent, note });
+    const problem = validateClientResponse({ decision: mode!, signerName: name, signerCpf: cpf, selfie, signature, consent, note });
     setError(problem);
     if (!problem) respond.mutate();
   };
@@ -218,6 +220,10 @@ export function ClientApprovalPage() {
               <div>
                 <p className="erp-label">Foto do rosto *</p>
                 <SelfieCapture value={selfie} onChange={setSelfie} />
+              </div>
+              <div>
+                <p className="erp-label">Assinatura *</p>
+                <SignaturePad value={signature} onChange={setSignature} />
               </div>
               <label className="flex items-start gap-2 text-xs text-slate-600">
                 <input type="checkbox" className="mt-0.5 rounded border-slate-300" checked={consent} onChange={(e) => setConsent(e.target.checked)} />

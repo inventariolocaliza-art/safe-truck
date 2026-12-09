@@ -77,6 +77,8 @@ export interface ClientResponse {
   signerName: string;
   signerCpf: string;
   selfie: string | null;
+  /** Assinatura desenhada (PNG). Ausente em respostas anteriores a ela existir. */
+  signature?: string | null;
   note: string;
   consentText: string;
   at: string;

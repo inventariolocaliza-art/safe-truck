@@ -17,7 +17,7 @@ import {
 /**
  * shortcut: títulos e notas no localStorage do navegador (por empresa) enquanto o banco não está
  * conectado, como em purchasesService. Ao conectar o Supabase, trocar o corpo destas funções pelas
- * tabelas da migração 0006_financial.sql — as assinaturas já são as que as telas usam.
+ * tabelas da migração 0007_financial.sql — as assinaturas já são as que as telas usam.
  */
 
 interface Store {
