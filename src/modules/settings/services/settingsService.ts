@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { DEMO_ENABLED } from '@/lib/demoAuth';
 import type { Database, Json } from '@/types/database.types';
 import { onlyDigits } from '@/utils/formatters';
 
@@ -22,6 +23,38 @@ export interface CompanyMemberItem {
   profile: { id: string; full_name: string; email: string; phone: string | null; is_active: boolean } | null;
   role: { id: string; code: string; name: string } | null;
   department: { id: string; name: string } | null;
+}
+
+/* shortcut: sem Supabase (modo demo) os fornecedores ficam no localStorage, por empresa, para os
+   módulos de Configurações e Compras funcionarem; some sozinho quando o .env do Supabase é preenchido. */
+const demoSuppliersKey = (companyId: string) => `elevatruck-demo-suppliers:${companyId}`;
+
+function loadDemoSuppliers(companyId: string): SupplierRow[] {
+  const raw = localStorage.getItem(demoSuppliersKey(companyId));
+  if (raw) return JSON.parse(raw) as SupplierRow[];
+  const now = new Date().toISOString();
+  const row = (name: string, document: string, email: string, terms: string): SupplierRow => ({
+    id: crypto.randomUUID(),
+    company_id: companyId,
+    name,
+    trade_name: null,
+    document,
+    email,
+    phone: null,
+    default_payment_terms: terms,
+    bank_info_json: {},
+    notes: null,
+    is_active: true,
+    created_at: now,
+    updated_at: now,
+  });
+  const seeded = [
+    row('Hidráulica Central Peças LTDA', '11222333000181', 'vendas@hidraulicacentral.example', '28 dias'),
+    row('Cabos & Amarrações Sul LTDA', '44555666000172', 'comercial@cabossul.example', '30/60 dias'),
+    row('Distribuidora Rodovia Filtros S.A.', '77888999000163', 'pedidos@rodoviafiltros.example', 'À vista com 3% de desconto'),
+  ];
+  localStorage.setItem(demoSuppliersKey(companyId), JSON.stringify(seeded));
+  return seeded;
 }
 
 export const settingsService = {
@@ -113,6 +146,7 @@ export const settingsService = {
 
   // ---- FORNECEDORES ----
   async listSuppliers(companyId: string) {
+    if (DEMO_ENABLED) return loadDemoSuppliers(companyId).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const { data, error } = await supabase
       .from('suppliers')
       .select('*')
@@ -146,6 +180,20 @@ export const settingsService = {
       notes: payload.notes?.trim() || null,
       is_active: payload.is_active ?? true,
     };
+
+    if (DEMO_ENABLED) {
+      const rows = loadDemoSuppliers(companyId);
+      if (rows.some((r) => r.document === updateBody.document && r.id !== payload.id)) {
+        throw new Error('Já existe um fornecedor com este CPF/CNPJ.');
+      }
+      const existing = rows.find((r) => r.id === payload.id);
+      const now = new Date().toISOString();
+      const saved: SupplierRow = existing
+        ? { ...existing, ...updateBody, updated_at: now }
+        : { ...updateBody, id: crypto.randomUUID(), company_id: companyId, bank_info_json: {}, created_at: now, updated_at: now };
+      localStorage.setItem(demoSuppliersKey(companyId), JSON.stringify(existing ? rows.map((r) => (r.id === saved.id ? saved : r)) : [...rows, saved]));
+      return saved;
+    }
 
     if (payload.id) {
       const { data, error } = await supabase

@@ -95,7 +95,8 @@ export function QuoteSummary({
   );
 }
 
-export function QuoteHistory({ history }: { history: QuoteHistoryEntry[] }) {
+// action como string: o mesmo histórico serve às compras (action 'received').
+export function QuoteHistory({ history }: { history: Array<Omit<QuoteHistoryEntry, 'action'> & { action: string }> }) {
   return (
     <section className="erp-card p-5">
       <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">

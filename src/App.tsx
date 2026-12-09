@@ -13,7 +13,10 @@ import { CompanyOnboardingPage } from '@/modules/auth/pages/CompanyOnboardingPag
 import { DashboardOverviewPage } from '@/modules/dashboard/pages/DashboardOverviewPage';
 import { QuotesPage } from '@/modules/quotes/pages/QuotesPage';
 import { QuoteEditorPage } from '@/modules/quotes/pages/QuoteEditorPage';
+import { InventoryPage } from '@/modules/inventory/pages/InventoryPage';
 import { SettingsPage } from '@/modules/settings/pages/SettingsPage';
+import { PurchasesPage } from '@/modules/purchases/pages/PurchasesPage';
+import { PurchaseEditorPage } from '@/modules/purchases/pages/PurchaseEditorPage';
 import { ModulePlaceholder } from '@/components/feedback/ModulePlaceholder';
 
 export function App() {
@@ -69,21 +72,33 @@ export function App() {
                     <Route
                       path="/compras"
                       element={
-                        <ModulePlaceholder
-                          title="Módulo de Compras"
-                          phase={6}
-                          description="Gestão de compras integrada ao estoque com sugestão automática de reposição e conferência."
-                        />
+                        <PermissionGuard module="purchases">
+                          <PurchasesPage />
+                        </PermissionGuard>
+                      }
+                    />
+                    <Route
+                      path="/compras/nova"
+                      element={
+                        <PermissionGuard module="purchases" action="create">
+                          <PurchaseEditorPage />
+                        </PermissionGuard>
+                      }
+                    />
+                    <Route
+                      path="/compras/:id"
+                      element={
+                        <PermissionGuard module="purchases">
+                          <PurchaseEditorPage />
+                        </PermissionGuard>
                       }
                     />
                     <Route
                       path="/estoque"
                       element={
-                        <ModulePlaceholder
-                          title="Módulo de Estoque"
-                          phase={7}
-                          description="Produtos, categorias, saldos, estoque mínimo e movimentações auditadas por empresa."
-                        />
+                        <PermissionGuard module="inventory">
+                          <InventoryPage />
+                        </PermissionGuard>
                       }
                     />
                     <Route
