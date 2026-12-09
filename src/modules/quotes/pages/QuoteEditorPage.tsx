@@ -47,7 +47,10 @@ const emptyDraft = (): QuoteDraft => ({
 
 type Dialog = null | 'send' | 'approve' | 'reject' | 'reopen' | 'cancel' | 'order' | 'link';
 
-const approvalUrl = (token: string) => `${window.location.origin}/aprovar/${token}`;
+const approvalUrl = (token: string) =>
+  import.meta.env.MODE === 'singlefile'
+    ? `${window.location.href.split('#')[0]}#/aprovar/${token}`
+    : `${window.location.origin}/aprovar/${token}`;
 
 export function QuoteEditorPage() {
   const { id } = useParams();

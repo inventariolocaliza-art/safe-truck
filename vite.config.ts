@@ -3,9 +3,12 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'node:path';
 
-export default defineConfig({
+// mode 'singlefile' (npm run build:demo): sistema inteiro num HTML para enviar ao cliente; sem PWA,
+// que não funciona em file://. O script scripts/build-demo.mjs junta tudo depois do build.
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
+    mode !== 'singlefile' &&
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'logo-eleva-truck.jpg', 'logo-safe-truck.jpg'],
@@ -36,8 +39,12 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build:
+    mode === 'singlefile'
+      ? { outDir: 'dist-demo', assetsInlineLimit: Number.MAX_SAFE_INTEGER, rollupOptions: { output: { inlineDynamicImports: true } } }
+      : undefined,
   server: {
     // Libera o link do túnel de portas do VS Code (Portas > Encaminhar) para compartilhar o dev server.
     allowedHosts: ['.devtunnels.ms'],
   },
-});
+}));

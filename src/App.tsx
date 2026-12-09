@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import { ThemeProvider } from '@/contexts/ThemeContext';
@@ -24,6 +24,9 @@ import { FinancialPage } from '@/modules/financial/pages/FinancialPage';
 import { BillingPage } from '@/modules/financial/pages/BillingPage';
 import { ModulePlaceholder } from '@/components/feedback/ModulePlaceholder';
 
+// Demo em arquivo único (npm run build:demo) abre via file://, onde só rotas com # funcionam.
+const Router = import.meta.env.MODE === 'singlefile' ? HashRouter : BrowserRouter;
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -31,7 +34,7 @@ export function App() {
         <ToastProvider>
           <AuthProvider>
             <CompanyProvider>
-            <BrowserRouter>
+            <Router>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/aprovar/:token" element={<ClientApprovalPage />} />
@@ -162,7 +165,7 @@ export function App() {
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
-            </BrowserRouter>
+            </Router>
             </CompanyProvider>
           </AuthProvider>
         </ToastProvider>
