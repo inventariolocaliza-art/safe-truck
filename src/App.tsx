@@ -11,6 +11,8 @@ import { ErpLayout } from '@/layouts/ErpLayout';
 import { LoginPage } from '@/modules/auth/pages/LoginPage';
 import { CompanyOnboardingPage } from '@/modules/auth/pages/CompanyOnboardingPage';
 import { DashboardOverviewPage } from '@/modules/dashboard/pages/DashboardOverviewPage';
+import { QuotesPage } from '@/modules/quotes/pages/QuotesPage';
+import { QuoteEditorPage } from '@/modules/quotes/pages/QuoteEditorPage';
 import { SettingsPage } from '@/modules/settings/pages/SettingsPage';
 import { ModulePlaceholder } from '@/components/feedback/ModulePlaceholder';
 
@@ -33,11 +35,25 @@ export function App() {
                     <Route
                       path="/orcamentos"
                       element={
-                        <ModulePlaceholder
-                          title="Módulo de Orçamentos"
-                          phase={5}
-                          description="Cadastro de orçamentos, controle de margem, histórico de alterações e aprovação de clientes."
-                        />
+                        <PermissionGuard module="quotes">
+                          <QuotesPage />
+                        </PermissionGuard>
+                      }
+                    />
+                    <Route
+                      path="/orcamentos/novo"
+                      element={
+                        <PermissionGuard module="quotes" action="create">
+                          <QuoteEditorPage />
+                        </PermissionGuard>
+                      }
+                    />
+                    <Route
+                      path="/orcamentos/:id"
+                      element={
+                        <PermissionGuard module="quotes">
+                          <QuoteEditorPage />
+                        </PermissionGuard>
                       }
                     />
                     <Route

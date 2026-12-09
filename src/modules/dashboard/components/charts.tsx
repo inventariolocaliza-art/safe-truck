@@ -147,12 +147,26 @@ export function StatTile({
 }
 
 /** Variação assinada vs período anterior; a cor diz se subir é bom. */
-export function Delta({ current, previous, upIsGood = true, period }: { current: number; previous: number; upIsGood?: boolean; period: string }) {
+export function Delta({
+  current,
+  previous,
+  upIsGood = true,
+  neutral = false,
+  period,
+}: {
+  current: number;
+  previous: number;
+  upIsGood?: boolean;
+  /** Sem juízo de bom/ruim (ex.: volume de compras). */
+  neutral?: boolean;
+  period: string;
+}) {
   const pct = previous ? ((current - previous) / previous) * 100 : 0;
   const good = pct >= 0 === upIsGood;
+  const tone = neutral ? 'text-slate-700 dark:text-slate-200' : good ? 'viz-delta-good' : 'viz-delta-bad';
   return (
     <span>
-      <span className={`font-semibold ${good ? 'viz-delta-good' : 'viz-delta-bad'}`}>
+      <span className={`font-semibold ${tone}`}>
         {pct >= 0 ? '▲' : '▼'} {Math.abs(pct).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%
       </span>{' '}
       vs {period}
@@ -193,7 +207,7 @@ function Tooltip({ x, y, width, title, rows }: { x: number; y: number; width: nu
   );
 }
 
-const PAD = { top: 12, right: 12, bottom: 28, left: 44 };
+const PAD = { top: 12, right: 16, bottom: 28, left: 56 };
 
 function moveIndex(e: KeyboardEvent, index: number | null, length: number, set: (i: number | null) => void) {
   if (e.key === 'ArrowRight') set(Math.min(length - 1, (index ?? -1) + 1));
@@ -246,7 +260,7 @@ export function AreaTrend({ data, height = 220 }: { data: { month: string; value
           ))}
           {data.map((d, i) =>
             i % 2 === last % 2 ? (
-              <text key={d.month} x={x(i)} y={height - 8} textAnchor="middle" className="viz-tick">
+              <text key={d.month} x={x(i)} y={height - 8} textAnchor={i === last ? 'end' : 'middle'} className="viz-tick">
                 {d.month}
               </text>
             ) : null,
@@ -259,7 +273,7 @@ export function AreaTrend({ data, height = 220 }: { data: { month: string; value
               <circle cx={x(hover)} cy={y(data[hover].value)} r={5} className="viz-dot" />
             </>
           )}
-          {/* Rótulo direto só no último ponto */}
+          {/* Marcador do mês mais recente (o valor está no número grande do cartão) */}
           <circle cx={x(last)} cy={y(data[last].value)} r={4.5} className="viz-dot" />
         </svg>
       )}
@@ -402,7 +416,7 @@ export function RankedBars({ data }: { data: { label: string; value: number }[] 
 
 /* ---------- Barra segmentada alta (um todo em partes) ---------- */
 
-export function SegmentedBar({ parts }: { parts: { label: string; value: number; tone: 'good' | 'critical' | 'neutral' }[] }) {
+export function SegmentedBar({ parts }: { parts: { label: string; value: number; tone: 'good' | 'critical' }[] }) {
   const total = parts.reduce((s, p) => s + p.value, 0) || 1;
   return (
     <div>

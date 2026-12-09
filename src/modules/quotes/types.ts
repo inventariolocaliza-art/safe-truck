@@ -1,0 +1,101 @@
+export type QuoteStatus = 'draft' | 'sent' | 'approved' | 'rejected' | 'cancelled';
+export type ItemKind = 'product' | 'service';
+
+export interface CatalogItem {
+  id: string;
+  code: string;
+  name: string;
+  kind: ItemKind;
+  unit: string;
+  unitCost: number;
+  unitPrice: number;
+  isActive: boolean;
+  updatedAt: string;
+}
+
+export interface QuoteItem {
+  id: string;
+  catalogItemId: string | null;
+  kind: ItemKind;
+  description: string;
+  unit: string;
+  quantity: number;
+  unitCost: number;
+  unitPrice: number;
+  /** Desconto do item, em % (0–100). */
+  discountPct: number;
+}
+
+export interface QuoteHistoryEntry {
+  id: string;
+  at: string;
+  userName: string;
+  action: 'created' | 'updated' | 'status' | 'sent';
+  summary: string;
+  details: string[];
+}
+
+export interface Quote {
+  id: string;
+  number: string;
+  customerId: string | null;
+  customerName: string;
+  customerEmail: string;
+  title: string;
+  /** AAAA-MM-DD */
+  validUntil: string;
+  paymentTerms: string;
+  deliveryTerms: string;
+  notes: string;
+  /** Desconto geral sobre o subtotal, em % (0–100). */
+  globalDiscountPct: number;
+  items: QuoteItem[];
+  status: QuoteStatus;
+  rejectionReason: string | null;
+  sentAt: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  history: QuoteHistoryEntry[];
+}
+
+/** Campos editáveis de um orçamento (o resto é controlado pelo sistema). */
+export type QuoteDraft = Pick<
+  Quote,
+  | 'customerId'
+  | 'customerName'
+  | 'customerEmail'
+  | 'title'
+  | 'validUntil'
+  | 'paymentTerms'
+  | 'deliveryTerms'
+  | 'notes'
+  | 'globalDiscountPct'
+  | 'items'
+>;
+
+export interface QuoteCustomer {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export const STATUS_LABEL: Record<QuoteStatus, string> = {
+  draft: 'Rascunho',
+  sent: 'Aguardando cliente',
+  approved: 'Aprovado',
+  rejected: 'Reprovado',
+  cancelled: 'Cancelado',
+};
+
+/** Transições permitidas (a migração 0003 aplica a mesma regra no banco). */
+export const STATUS_TRANSITIONS: Record<QuoteStatus, QuoteStatus[]> = {
+  draft: ['sent', 'cancelled'],
+  sent: ['approved', 'rejected', 'draft', 'cancelled'],
+  rejected: ['draft'],
+  approved: [],
+  cancelled: [],
+};
+
+export const KIND_LABEL: Record<ItemKind, string> = { product: 'Produto', service: 'Serviço' };

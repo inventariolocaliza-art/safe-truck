@@ -1,0 +1,416 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Ban, CheckCircle2, Info, Loader2, Printer, RotateCcw, Save, Send, XCircle } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCompany } from '@/contexts/CompanyContext';
+import { useToast } from '@/contexts/ToastContext';
+import { EmptyState } from '@/components/feedback/EmptyState';
+import { QuoteStatusBadge } from '@/modules/quotes/components/QuoteStatusBadge';
+import { QuoteItemsTable } from '@/modules/quotes/components/QuoteItemsTable';
+import { QuoteHistory, QuoteSummary } from '@/modules/quotes/components/QuoteSidePanel';
+import { ActionModal, SendModal, type SendValues } from '@/modules/quotes/components/QuoteModals';
+import { QuotePrint } from '@/modules/quotes/components/QuotePrint';
+import { QUOTE_SETTINGS, addDays, quotesService } from '@/modules/quotes/services/quotesService';
+import { quoteTotals } from '@/modules/quotes/quoteMath';
+import { STATUS_TRANSITIONS, type Quote, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
+import { formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
+
+const toDraft = (q: Quote): QuoteDraft => ({
+  customerId: q.customerId,
+  customerName: q.customerName,
+  customerEmail: q.customerEmail,
+  title: q.title,
+  validUntil: q.validUntil,
+  paymentTerms: q.paymentTerms,
+  deliveryTerms: q.deliveryTerms,
+  notes: q.notes,
+  globalDiscountPct: q.globalDiscountPct,
+  items: q.items,
+});
+
+const emptyDraft = (): QuoteDraft => ({
+  customerId: null,
+  customerName: '',
+  customerEmail: '',
+  title: '',
+  validUntil: addDays(QUOTE_SETTINGS.validityDays),
+  paymentTerms: '28 dias após emissão da nota',
+  deliveryTerms: '',
+  notes: '',
+  globalDiscountPct: 0,
+  items: [],
+});
+
+type Dialog = null | 'send' | 'approve' | 'reject' | 'reopen' | 'cancel';
+
+export function QuoteEditorPage() {
+  const { id } = useParams();
+  const isNew = !id;
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { profile, user } = useAuth();
+  const { activeCompany, hasPermission } = useCompany();
+  const companyId = activeCompany?.id ?? '';
+  const userName = profile?.full_name || user?.email || 'Usuário';
+
+  const quoteQuery = useQuery({
+    queryKey: ['quote', companyId, id],
+    queryFn: () => quotesService.getQuote(companyId, id!),
+    enabled: Boolean(companyId && id),
+    retry: false,
+  });
+  const { data: catalog = [] } = useQuery({
+    queryKey: ['quote-catalog', companyId],
+    queryFn: () => quotesService.listCatalog(companyId),
+    enabled: Boolean(companyId),
+  });
+  const { data: customers = [] } = useQuery({
+    queryKey: ['quote-customers', companyId],
+    queryFn: () => quotesService.listCustomers(companyId),
+    enabled: Boolean(companyId),
+  });
+
+  const quote = quoteQuery.data;
+  const [draft, setDraft] = useState<QuoteDraft | null>(isNew ? emptyDraft() : null);
+  const [dialog, setDialog] = useState<Dialog>(null);
+
+  useEffect(() => {
+    if (isNew) setDraft(emptyDraft());
+    else if (quote) setDraft(toDraft(quote));
+  }, [isNew, quote]);
+
+  const totals = useMemo(() => quoteTotals(draft?.items ?? [], draft?.globalDiscountPct ?? 0), [draft]);
+  const status: QuoteStatus = quote?.status ?? 'draft';
+  const editable = status === 'draft' && hasPermission('quotes', isNew ? 'create' : 'update');
+  const dirty = Boolean(draft) && (isNew ? true : quote ? JSON.stringify(toDraft(quote)) !== JSON.stringify(draft) : false);
+  const can = (to: QuoteStatus) => !isNew && STATUS_TRANSITIONS[status].includes(to);
+
+  // Aviso ao fechar a aba com alterações não salvas.
+  useEffect(() => {
+    if (!dirty || !editable) return;
+    const handler = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty, editable]);
+
+  const afterChange = (saved: Quote) => {
+    qc.setQueryData(['quote', companyId, saved.id], saved);
+    void qc.invalidateQueries({ queryKey: ['quotes', companyId] });
+  };
+
+  const save = useMutation({
+    mutationFn: () => quotesService.saveQuote(companyId, draft!, userName, id),
+    onSuccess: (saved) => {
+      afterChange(saved);
+      toast.success(isNew ? `Orçamento ${saved.number} criado.` : 'Orçamento salvo.');
+      if (isNew) navigate(`/orcamentos/${saved.id}`, { replace: true });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao salvar.'),
+  });
+
+  const transition = useMutation({
+    mutationFn: ({ to, note }: { to: QuoteStatus; note?: string }) => quotesService.changeStatus(companyId, id!, to, userName, note),
+    onSuccess: (saved) => {
+      afterChange(saved);
+      setDialog(null);
+      toast.success('Status atualizado.');
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao atualizar status.'),
+  });
+
+  const send = useMutation({
+    mutationFn: async (v: SendValues) => {
+      // Salva alterações pendentes antes de bloquear para edição.
+      const base = dirty ? await quotesService.saveQuote(companyId, { ...draft!, customerEmail: v.email.trim() }, userName, id) : quote!;
+      const note = [`Enviado para ${v.email.trim()}`, v.justification.trim() && `Justificativa de margem: ${v.justification.trim()}`]
+        .filter(Boolean)
+        .join(' · ');
+      return quotesService.changeStatus(companyId, base.id, 'sent', userName, note);
+    },
+    onSuccess: (saved, v) => {
+      afterChange(saved);
+      setDialog(null);
+      toast.success('Orçamento enviado ao cliente.');
+      const t = quoteTotals(saved.items, saved.globalDiscountPct);
+      const body = [
+        `Olá, ${saved.customerName}.`,
+        '',
+        `Segue a proposta ${saved.number} — ${saved.title}.`,
+        `Total: ${formatCurrencyBRL(t.total)}`,
+        `Validade: ${formatDateBR(`${saved.validUntil}T12:00:00`)}`,
+        saved.paymentTerms ? `Pagamento: ${saved.paymentTerms}` : null,
+        saved.deliveryTerms ? `Prazo de entrega: ${saved.deliveryTerms}` : null,
+        '',
+        v.message,
+        '',
+        'Atenciosamente,',
+        userName,
+        activeCompany?.trade_name ?? '',
+      ]
+        .filter((line) => line !== null)
+        .join('\n');
+      const subject = `Proposta ${saved.number} — ${activeCompany?.trade_name ?? ''}`;
+      window.location.href = `mailto:${encodeURIComponent(v.email.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao enviar.'),
+  });
+
+  if (!isNew && quoteQuery.isError) {
+    return (
+      <EmptyState
+        title="Orçamento não encontrado"
+        description="Ele pode pertencer a outra empresa ou ter sido removido."
+        action={
+          <Link to="/orcamentos" className="erp-btn-primary">
+            Voltar para orçamentos
+          </Link>
+        }
+      />
+    );
+  }
+
+  if (!draft || (!isNew && !quote)) {
+    return (
+      <div className="flex justify-center py-16">
+        <Loader2 className="h-6 w-6 animate-spin text-brand-600" />
+      </div>
+    );
+  }
+
+  const set = (patch: Partial<QuoteDraft>) => setDraft({ ...draft, ...patch });
+  const lowMargin = totals.total > 0 && totals.marginPct < QUOTE_SETTINGS.minMarginPct;
+  const busy = save.isPending || transition.isPending || send.isPending;
+
+  return (
+    <div className="space-y-5">
+      {/* Cabeçalho */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <Link to="/orcamentos" className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Orçamentos
+          </Link>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              {isNew ? 'Novo orçamento' : quote!.number}
+            </h1>
+            {!isNew && <QuoteStatusBadge quote={quote!} />}
+            {editable && dirty && !isNew && <span className="text-xs text-amber-600 dark:text-amber-400">Alterações não salvas</span>}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => window.print()} className="erp-btn-secondary">
+            <Printer className="h-4 w-4" />
+            Imprimir / PDF
+          </button>
+          {can('cancelled') && hasPermission('quotes', 'delete') && (
+            <button type="button" onClick={() => setDialog('cancel')} className="erp-btn-secondary">
+              <Ban className="h-4 w-4" />
+              Cancelar
+            </button>
+          )}
+          {can('draft') && hasPermission('quotes', 'update') && (
+            <button type="button" onClick={() => setDialog('reopen')} className="erp-btn-secondary">
+              <RotateCcw className="h-4 w-4" />
+              Reabrir para revisão
+            </button>
+          )}
+          {editable && (
+            <button type="button" onClick={() => save.mutate()} disabled={busy || (!dirty && !isNew)} className="erp-btn-secondary">
+              {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              Salvar
+            </button>
+          )}
+          {editable && !isNew && (
+            <button type="button" onClick={() => setDialog('send')} disabled={busy || draft.items.length === 0} className="erp-btn-primary">
+              <Send className="h-4 w-4" />
+              Enviar ao cliente
+            </button>
+          )}
+          {status === 'sent' && hasPermission('quotes', 'approve') && (
+            <>
+              <button type="button" onClick={() => setDialog('reject')} className="erp-btn-secondary text-red-700 dark:text-red-400">
+                <XCircle className="h-4 w-4" />
+                Reprovado
+              </button>
+              <button type="button" onClick={() => setDialog('approve')} className="erp-btn-primary bg-emerald-600 hover:bg-emerald-700">
+                <CheckCircle2 className="h-4 w-4" />
+                Aprovado
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Aviso de estado quando não editável */}
+      {!isNew && status !== 'draft' && (
+        <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 dark:text-cyan-400" />
+          <p>
+            {status === 'sent' &&
+              `Enviado em ${formatDateBR(quote!.sentAt!)}. Aguardando a resposta do cliente — registre como aprovado ou reprovado. Para alterar, reabra para revisão.`}
+            {status === 'approved' && `Aprovado pelo cliente em ${formatDateBR(quote!.decidedAt!)}. O orçamento está fechado para edição.`}
+            {status === 'rejected' &&
+              `Reprovado em ${formatDateBR(quote!.decidedAt!)}. Motivo: “${quote!.rejectionReason}” Reabra para criar uma nova revisão.`}
+            {status === 'cancelled' && 'Orçamento cancelado.'}
+          </p>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <div className="space-y-5 xl:col-span-2">
+          {/* Dados */}
+          <section className="erp-card p-5">
+            <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">Dados do orçamento</h2>
+            <fieldset disabled={!editable} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="erp-label" htmlFor="q-customer">Cliente *</label>
+                <input
+                  id="q-customer"
+                  list="q-customers"
+                  value={draft.customerName}
+                  onChange={(e) => {
+                    const c = customers.find((x) => x.name === e.target.value);
+                    set(
+                      c
+                        ? { customerId: c.id, customerName: c.name, customerEmail: c.email }
+                        : { customerId: null, customerName: e.target.value },
+                    );
+                  }}
+                  placeholder="Selecione ou digite o nome"
+                  className="erp-input"
+                />
+                <datalist id="q-customers">
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.name} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <label className="erp-label" htmlFor="q-email">E-mail do cliente</label>
+                <input id="q-email" type="email" value={draft.customerEmail} onChange={(e) => set({ customerEmail: e.target.value })} className="erp-input" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="erp-label" htmlFor="q-title">Título *</label>
+                <input
+                  id="q-title"
+                  value={draft.title}
+                  onChange={(e) => set({ title: e.target.value })}
+                  placeholder="Ex.: Içamento de estrutura metálica — obra centro"
+                  className="erp-input"
+                />
+              </div>
+              <div>
+                <label className="erp-label" htmlFor="q-valid">Validade *</label>
+                <input id="q-valid" type="date" value={draft.validUntil} onChange={(e) => set({ validUntil: e.target.value })} className="erp-input" />
+              </div>
+              <div>
+                <label className="erp-label" htmlFor="q-payment">Condições de pagamento</label>
+                <input id="q-payment" value={draft.paymentTerms} onChange={(e) => set({ paymentTerms: e.target.value })} className="erp-input" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="erp-label" htmlFor="q-delivery">Prazo de entrega / execução</label>
+                <input id="q-delivery" value={draft.deliveryTerms} onChange={(e) => set({ deliveryTerms: e.target.value })} className="erp-input" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="erp-label" htmlFor="q-notes">Observações (aparecem na proposta)</label>
+                <textarea id="q-notes" rows={3} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} className="erp-input" />
+              </div>
+            </fieldset>
+          </section>
+
+        </div>
+
+        <QuoteSummary
+          totals={totals}
+          globalDiscountPct={draft.globalDiscountPct}
+          editable={editable}
+          onDiscountChange={(v) => set({ globalDiscountPct: v })}
+        />
+      </div>
+
+      <QuoteItemsTable items={draft.items} catalog={catalog} editable={editable} onChange={(items) => set({ items })} />
+
+      {isNew && editable && (
+        <div className="flex justify-end">
+          <button type="button" onClick={() => save.mutate()} disabled={busy} className="erp-btn-primary">
+            {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Criar orçamento
+          </button>
+        </div>
+      )}
+
+      {!isNew && (
+        <div className="max-w-3xl">
+          <QuoteHistory history={quote!.history} />
+        </div>
+      )}
+
+      <QuotePrint
+        company={activeCompany}
+        number={isNew ? 'Rascunho' : quote!.number}
+        issuedAt={quote?.createdAt ?? new Date().toISOString()}
+        draft={draft}
+        totals={totals}
+      />
+
+      <SendModal
+        open={dialog === 'send'}
+        defaultEmail={draft.customerEmail}
+        lowMargin={lowMargin}
+        marginLabel={`${totals.marginPct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`}
+        pending={send.isPending}
+        onClose={() => setDialog(null)}
+        onPrint={() => window.print()}
+        onConfirm={(v) => send.mutate(v)}
+      />
+      <ActionModal
+        open={dialog === 'approve'}
+        title="Registrar aprovação do cliente"
+        description="O orçamento será fechado como aprovado."
+        confirmLabel="Confirmar aprovação"
+        noteLabel="Observação (opcional) — ex.: aprovado por e-mail pelo comprador"
+        pending={transition.isPending}
+        onClose={() => setDialog(null)}
+        onConfirm={(note) => transition.mutate({ to: 'approved', note })}
+      />
+      <ActionModal
+        open={dialog === 'reject'}
+        title="Registrar reprovação do cliente"
+        description="Informe o motivo; ele fica no histórico e ajuda nas próximas propostas."
+        confirmLabel="Confirmar reprovação"
+        noteLabel="Motivo da reprovação"
+        requireNote
+        danger
+        pending={transition.isPending}
+        onClose={() => setDialog(null)}
+        onConfirm={(note) => transition.mutate({ to: 'rejected', note })}
+      />
+      <ActionModal
+        open={dialog === 'reopen'}
+        title="Reabrir para revisão"
+        description="O orçamento volta para rascunho e pode ser alterado e reenviado."
+        confirmLabel="Reabrir"
+        noteLabel="Motivo (opcional)"
+        pending={transition.isPending}
+        onClose={() => setDialog(null)}
+        onConfirm={(note) => transition.mutate({ to: 'draft', note })}
+      />
+      <ActionModal
+        open={dialog === 'cancel'}
+        title="Cancelar orçamento"
+        description="O orçamento será encerrado e não poderá mais ser alterado."
+        confirmLabel="Cancelar orçamento"
+        noteLabel="Motivo do cancelamento"
+        requireNote
+        danger
+        pending={transition.isPending}
+        onClose={() => setDialog(null)}
+        onConfirm={(note) => transition.mutate({ to: 'cancelled', note })}
+      />
+    </div>
+  );
+}
