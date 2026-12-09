@@ -9,6 +9,14 @@ import {
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { queryClient } from '@/lib/queryClient';
+import {
+  demoProfile,
+  demoUser,
+  DEMO_ENABLED,
+  isDemoCredential,
+  readDemoSession,
+  writeDemoSession,
+} from '@/lib/demoAuth';
 import type { ProfileRow } from '@/types/common';
 
 interface AuthContextValue {
@@ -16,7 +24,7 @@ interface AuthContextValue {
   user: User | null;
   profile: ProfileRow | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signIn: (email: string, password: string, remember?: boolean) => Promise<{ error: string | null }>;
   signUp: (params: {
     email: string;
     password: string;
@@ -50,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [loading, setLoading] = useState(true);
+  const [demoActive, setDemoActive] = useState(readDemoSession);
 
   const fetchProfile = useCallback(async (userId: string) => {
     const { data, error } = await supabase
@@ -102,7 +111,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [fetchProfile]);
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = async (email: string, password: string, remember = false) => {
+    if (DEMO_ENABLED) {
+      if (!isDemoCredential(email, password)) return { error: 'Usuário ou senha inválidos.' };
+      writeDemoSession(true, remember);
+      setDemoActive(true);
+      return { error: null };
+    }
     if (!isSupabaseConfigured) {
       return { error: 'Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no arquivo .env.' };
     }
@@ -139,6 +154,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    writeDemoSession(false);
+    setDemoActive(false);
     await supabase.auth.signOut();
     queryClient.clear();
     localStorage.removeItem('elevatruck-active-company-id');
@@ -164,8 +181,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         session,
-        user: session?.user ?? null,
-        profile,
+        user: demoActive ? demoUser : (session?.user ?? null),
+        profile: demoActive ? demoProfile : profile,
         loading,
         signIn,
         signUp,

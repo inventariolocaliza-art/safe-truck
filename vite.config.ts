@@ -36,4 +36,8 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  server: {
+    // Libera o link do túnel de portas do VS Code (Portas > Encaminhar) para compartilhar o dev server.
+    allowedHosts: ['.devtunnels.ms'],
+  },
 });

@@ -11,15 +11,25 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { DEMO_ENABLED, DEMO_USERNAME } from '@/lib/demoAuth';
 import { BrandIntro } from '@/components/ui/brand-intro';
 import { ProSignInAnimation } from '@/components/ui/pro-sign-in-animation';
 
 type AuthMode = 'login' | 'register' | 'reset';
 
-const loginSchema = z.object({
-  email: z.string().email('Informe um e-mail válido.'),
-  password: z.string().min(6, 'A senha deve ter no mínimo 6 caracteres.'),
-});
+const loginSchema = DEMO_ENABLED
+  ? z.object({
+      email: z.string().min(1, 'Informe o usuário.'),
+      password: z.string().min(1, 'Informe a senha.'),
+      remember: z.boolean(),
+    })
+  : z.object({
+      email: z.string().email('Informe um e-mail válido.'),
+      password: z.string().min(6, 'A senha deve ter no mínimo 6 caracteres.'),
+      remember: z.boolean(),
+    });
+
+const REMEMBERED_LOGIN_KEY = 'elevatruck-remembered-login';
 
 const registerSchema = z.object({
   fullName: z.string().min(3, 'Informe seu nome completo.'),
@@ -42,7 +52,13 @@ export function LoginPage() {
   const [serverSuccess, setServerSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const loginForm = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
+  const loginForm = useForm<LoginForm>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: (() => {
+      const remembered = localStorage.getItem(REMEMBERED_LOGIN_KEY);
+      return { email: remembered ?? '', password: '', remember: remembered !== null };
+    })(),
+  });
   const registerForm = useForm<RegisterForm>({ resolver: zodResolver(registerSchema) });
   const resetForm = useForm<ResetForm>({ resolver: zodResolver(resetSchema) });
 
@@ -59,8 +75,14 @@ export function LoginPage() {
   const onLoginSubmit = async (values: LoginForm) => {
     setSubmitting(true);
     setServerError(null);
-    const { error } = await signIn(values.email, values.password);
-    if (error) setServerError(error);
+    const { error } = await signIn(values.email, values.password, values.remember);
+    if (error) {
+      setServerError(error);
+    } else if (values.remember) {
+      localStorage.setItem(REMEMBERED_LOGIN_KEY, values.email.trim());
+    } else {
+      localStorage.removeItem(REMEMBERED_LOGIN_KEY);
+    }
     setSubmitting(false);
   };
 
@@ -136,15 +158,15 @@ export function LoginPage() {
               <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
                 <div>
                   <label className="erp-label" htmlFor="login-email">
-                    E-mail
+                    {DEMO_ENABLED ? 'Usuário' : 'E-mail'}
                   </label>
                   <div className="relative">
                     <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                     <input
                       id="login-email"
-                      type="email"
-                      autoComplete="email"
-                      placeholder="nome@empresa.com.br"
+                      type={DEMO_ENABLED ? 'text' : 'email'}
+                      autoComplete="username"
+                      placeholder={DEMO_ENABLED ? DEMO_USERNAME : 'nome@empresa.com.br'}
                       className="erp-input pl-10"
                       {...loginForm.register('email')}
                     />
@@ -186,6 +208,15 @@ export function LoginPage() {
                     </p>
                   )}
                 </div>
+
+                <label className="flex cursor-pointer select-none items-center gap-2.5 text-sm text-slate-300">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 cursor-pointer rounded border-white/20 bg-white/5 accent-cyan-400"
+                    {...loginForm.register('remember')}
+                  />
+                  Lembrar meus dados
+                </label>
 
                 <button type="submit" disabled={submitting} className="primary">
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
