@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Check, Copy, Loader2, Mail, MessageCircle, OctagonAlert, Printer } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { QUOTE_SETTINGS } from '@/modules/quotes/services/quotesService';
-import { isValidBrPhone } from '@/modules/quotes/approval';
 
 /** Confirmação genérica com observação opcional ou obrigatória. */
 export function ActionModal({
@@ -75,7 +74,6 @@ export type SendChannel = 'whatsapp' | 'email';
 export interface SendValues {
   channel: SendChannel;
   email: string;
-  phone: string;
   message: string;
   justification: string;
 }
@@ -100,15 +98,14 @@ export function SendModal({
   onPrint: () => void;
   onConfirm: (v: SendValues) => void;
 }) {
-  const [values, setValues] = useState<SendValues>({ channel: 'whatsapp', email: '', phone: '', message: '', justification: '' });
+  const [values, setValues] = useState<SendValues>({ channel: 'whatsapp', email: '', message: '', justification: '' });
   useEffect(() => {
     if (open) {
-      setValues({ channel: 'whatsapp', email: defaultEmail, phone: '', message: 'Ficamos à disposição para qualquer ajuste.', justification: '' });
+      setValues({ channel: 'whatsapp', email: defaultEmail, message: 'Ficamos à disposição para qualquer ajuste.', justification: '' });
     }
   }, [open, defaultEmail]);
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim());
-  const phoneOk = isValidBrPhone(values.phone);
-  const contactOk = values.channel === 'email' ? emailOk : phoneOk;
+  const contactOk = values.channel === 'whatsapp' || emailOk;
   const blocked = !contactOk || (lowMargin && values.justification.trim().length < 10);
 
   const channelBtn = (c: SendChannel, label: string, Icon: typeof Mail) => (
@@ -165,19 +162,7 @@ export function SendModal({
           {channelBtn('email', 'E-mail', Mail)}
         </div>
         {values.channel === 'whatsapp' ? (
-          <div>
-            <label className="erp-label" htmlFor="send-phone">WhatsApp do cliente *</label>
-            <input
-              id="send-phone"
-              type="tel"
-              inputMode="tel"
-              placeholder="(41) 99999-9999"
-              value={values.phone}
-              onChange={(e) => setValues({ ...values, phone: e.target.value })}
-              className="erp-input"
-            />
-            {values.phone && !phoneOk && <p className="mt-1 text-xs text-red-600">Informe DDD e número.</p>}
-          </div>
+          <p className="text-sm text-slate-600 dark:text-slate-300">O WhatsApp Web abre com a mensagem pronta; é só escolher o contato do cliente.</p>
         ) : (
           <div>
             <label className="erp-label" htmlFor="send-email">E-mail do cliente *</label>
@@ -202,7 +187,7 @@ export function SendModal({
           />
         </div>
         <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
-          Na próxima tela você abre o {values.channel === 'whatsapp' ? 'WhatsApp' : 'e-mail'} com a mensagem e o link prontos. Se quiser anexar o PDF, use{' '}
+          Na próxima tela você abre o {values.channel === 'whatsapp' ? 'WhatsApp Web' : 'e-mail'} com a mensagem e o link prontos. Se quiser anexar o PDF, use{' '}
           <button type="button" onClick={onPrint} className="inline-flex items-center gap-1 font-semibold text-brand-700 underline dark:text-cyan-300">
             <Printer className="h-3 w-3" />
             Imprimir proposta
@@ -270,7 +255,7 @@ export function ApprovalLinkModal({
           {sendHref && (
             <a href={sendHref} target="_blank" rel="noopener noreferrer" className="erp-btn-primary bg-emerald-600 hover:bg-emerald-700">
               {channel === 'email' ? <Mail className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" />}
-              {channel === 'email' ? 'Abrir e-mail' : 'Abrir WhatsApp'}
+              {channel === 'email' ? 'Abrir e-mail' : 'Abrir WhatsApp Web'}
             </a>
           )}
         </div>

@@ -51,14 +51,5 @@ export function validateClientResponse(input: ClientResponseInput): string | nul
   return null;
 }
 
-/** Link do WhatsApp; aceita número com ou sem DDI 55. */
-export function whatsappUrl(phone: string, text: string) {
-  const d = onlyDigits(phone);
-  const full = d.length === 10 || d.length === 11 ? `55${d}` : d;
-  return `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
-}
-
-export const isValidBrPhone = (phone: string) => {
-  const d = onlyDigits(phone);
-  return d.length === 10 || d.length === 11 || ((d.length === 12 || d.length === 13) && d.startsWith('55'));
-};
+/** WhatsApp Web com a mensagem pronta; o usuário escolhe o contato lá. */
+export const whatsappUrl = (text: string) => `https://web.whatsapp.com/send?text=${encodeURIComponent(text)}`;

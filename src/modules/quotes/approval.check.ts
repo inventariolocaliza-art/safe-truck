@@ -1,6 +1,6 @@
 /* Teste das regras de aprovação por link. Rodar: node src/modules/quotes/approval.check.ts */
 import assert from 'node:assert/strict';
-import { isLinkExpired, isValidBrPhone, isValidCpf, linkExpiresAt, maskCpf, validateClientResponse, whatsappUrl } from './approval.ts';
+import { isLinkExpired, isValidCpf, linkExpiresAt, maskCpf, validateClientResponse, whatsappUrl } from './approval.ts';
 
 // CPF: dígitos verificadores
 assert.equal(isValidCpf('529.982.247-25'), true);
@@ -15,11 +15,7 @@ assert.equal(isLinkExpired(linkExpiresAt('2026-12-24'), new Date('2026-12-24T23:
 assert.equal(isLinkExpired(linkExpiresAt('2026-12-24'), new Date('2026-12-25T00:00:01')), true);
 
 // Telefone e WhatsApp
-assert.equal(isValidBrPhone('(41) 99876-5432'), true);
-assert.equal(isValidBrPhone('+55 41 99876-5432'), true);
-assert.equal(isValidBrPhone('99876'), false);
-assert.equal(whatsappUrl('(41) 99876-5432', 'Olá & até'), 'https://wa.me/5541998765432?text=Ol%C3%A1%20%26%20at%C3%A9');
-assert.equal(whatsappUrl('5541998765432', 'x'), 'https://wa.me/5541998765432?text=x');
+assert.equal(whatsappUrl('Olá & até'), 'https://web.whatsapp.com/send?text=Ol%C3%A1%20%26%20at%C3%A9');
 
 // Resposta do cliente
 const ok = { decision: 'approved' as const, signerName: 'Ana Souza', signerCpf: '529.982.247-25', selfie: 'data:image/jpeg;base64,AAA', consent: true, note: '' };

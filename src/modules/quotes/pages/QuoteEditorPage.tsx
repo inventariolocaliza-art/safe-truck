@@ -163,7 +163,7 @@ export function QuoteEditorPage() {
       // Salva alterações pendentes antes de bloquear para edição.
       const email = v.channel === 'email' ? v.email.trim() : draft!.customerEmail;
       const base = dirty ? await quotesService.saveQuote(companyId, { ...draft!, customerEmail: email }, userName, id) : quote!;
-      const to = v.channel === 'email' ? email : `WhatsApp ${v.phone.trim()}`;
+      const to = v.channel === 'email' ? email : 'WhatsApp';
       const note = [`Enviado para ${to}`, v.justification.trim() && `Justificativa de margem: ${v.justification.trim()}`]
         .filter(Boolean)
         .join(' · ');
@@ -195,7 +195,7 @@ export function QuoteEditorPage() {
         href:
           v.channel === 'email'
             ? `mailto:${encodeURIComponent(v.email.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-            : whatsappUrl(v.phone, body),
+            : whatsappUrl(body),
       });
       setDialog('link');
       toast.success('Orçamento enviado. Agora mande o link ao cliente.');

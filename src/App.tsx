@@ -20,6 +20,8 @@ import { ClientApprovalPage } from '@/modules/quotes/pages/ClientApprovalPage';
 import { SettingsPage } from '@/modules/settings/pages/SettingsPage';
 import { PurchasesPage } from '@/modules/purchases/pages/PurchasesPage';
 import { PurchaseEditorPage } from '@/modules/purchases/pages/PurchaseEditorPage';
+import { FinancialPage } from '@/modules/financial/pages/FinancialPage';
+import { BillingPage } from '@/modules/financial/pages/BillingPage';
 import { ModulePlaceholder } from '@/components/feedback/ModulePlaceholder';
 
 export function App() {
@@ -114,21 +116,17 @@ export function App() {
                     <Route
                       path="/financeiro"
                       element={
-                        <ModulePlaceholder
-                          title="Módulo Financeiro"
-                          phase={8}
-                          description="Contas a pagar, contas a receber, baixas, inadimplência e fluxo de caixa."
-                        />
+                        <PermissionGuard module="financial">
+                          <FinancialPage />
+                        </PermissionGuard>
                       }
                     />
                     <Route
                       path="/faturamento"
                       element={
-                        <ModulePlaceholder
-                          title="Faturamento e Notas Fiscais"
-                          phase={8}
-                          description="Emissão via API fiscal, registro de notas externas e controle de situação."
-                        />
+                        <PermissionGuard module="billing">
+                          <BillingPage />
+                        </PermissionGuard>
                       }
                     />
                     <Route
