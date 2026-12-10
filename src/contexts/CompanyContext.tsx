@@ -10,7 +10,7 @@ import {
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { queryClient } from '@/lib/queryClient';
 import { useAuth } from '@/contexts/AuthContext';
-import { demoMemberships } from '@/lib/demoAuth';
+import { loadDemoMemberships } from '@/lib/demoAuth';
 import type {
   CompanyRow,
   PermissionAction,
@@ -59,6 +59,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
   const loadMemberships = useCallback(async () => {
     // Sem banco, o usuário logado só pode ser o admin temporário (lib/demoAuth).
     if (user && !isSupabaseConfigured) {
+      const demoMemberships = loadDemoMemberships();
       setMemberships(demoMemberships);
       const saved = localStorage.getItem(ACTIVE_COMPANY_KEY);
       setActiveCompanyId(demoMemberships.some((m) => m.company_id === saved) ? saved : demoMemberships[0].company_id);

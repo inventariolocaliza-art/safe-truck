@@ -1,4 +1,6 @@
 import { quoteTotals, round2 } from '@/modules/quotes/quoteMath';
+import { customersKey } from '@/modules/settings/services/settingsDemo';
+import type { CustomerRow } from '@/modules/settings/services/settingsService';
 import { CONSENT_TEXT, isLinkExpired, linkExpiresAt, maskCpf, onlyDigits, validateClientResponse, type ClientResponseInput } from '@/modules/quotes/approval';
 import {
   STATUS_LABEL,
@@ -330,7 +332,11 @@ export const quotesService = {
   },
 
   async listCustomers(companyId: string): Promise<QuoteCustomer[]> {
-    return load(companyId).customers;
+    const own = load(companyId).customers;
+    // Depois que Configurações > Clientes é aberto, o cadastro de lá passa a valer (só os ativos).
+    const raw = localStorage.getItem(customersKey(companyId));
+    if (!raw) return own;
+    return (JSON.parse(raw) as CustomerRow[]).filter((c) => c.is_active).map((c) => ({ id: c.id, name: c.name, email: c.email ?? '' }));
   },
 };
 

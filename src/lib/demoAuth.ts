@@ -79,3 +79,11 @@ export const demoMemberships: UserCompanyMembership[] = [
   company: c,
   role: adminRole,
 }));
+
+/* Edições feitas em Configurações > Empresas no modo demo (por id da empresa). */
+export const DEMO_COMPANY_EDITS_KEY = 'elevatruck-demo-company-edits';
+
+export const loadDemoMemberships = (): UserCompanyMembership[] => {
+  const edits = JSON.parse(localStorage.getItem(DEMO_COMPANY_EDITS_KEY) ?? '{}') as Record<string, Partial<CompanyRow>>;
+  return demoMemberships.map((m) => ({ ...m, company: { ...m.company, ...edits[m.company_id] } }));
+};

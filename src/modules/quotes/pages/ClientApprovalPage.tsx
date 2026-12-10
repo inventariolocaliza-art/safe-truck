@@ -7,7 +7,7 @@ import { lineTotals, quoteTotals } from '@/modules/quotes/quoteMath';
 import { CONSENT_TEXT, isLinkExpired, validateClientResponse, type ClientDecision } from '@/modules/quotes/approval';
 import { SelfieCapture } from '@/modules/quotes/components/SelfieCapture';
 import { SignaturePad } from '@/modules/quotes/components/SignaturePad';
-import { demoMemberships } from '@/lib/demoAuth';
+import { loadDemoMemberships } from '@/lib/demoAuth';
 import { getCompanyLogo } from '@/utils/companyBrand';
 import { formatCpfCnpj, formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 
@@ -83,7 +83,7 @@ export function ClientApprovalPage() {
 
   const { quote, companyId } = data;
   // shortcut: nome e logo vêm das empresas de demonstração; com o Supabase vêm da função get_quote_for_approval.
-  const company = demoMemberships.find((m) => m.company_id === companyId)?.company;
+  const company = loadDemoMemberships().find((m) => m.company_id === companyId)?.company;
   const brand = { name: company?.trade_name ?? 'Proposta comercial', logo: getCompanyLogo(company).src };
   const response = quote.clientResponse;
 

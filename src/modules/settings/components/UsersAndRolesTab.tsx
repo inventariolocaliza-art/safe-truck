@@ -26,6 +26,15 @@ const MODULE_LABELS: Record<string, string> = {
   settings: 'Configurações',
 };
 
+const ACTION_LABELS: Record<string, string> = {
+  read: 'Visualizar',
+  create: 'Criar',
+  update: 'Editar',
+  delete: 'Excluir',
+  approve: 'Aprovar',
+  export: 'Exportar',
+};
+
 export function UsersAndRolesTab() {
   const { activeCompany, hasPermission } = useCompany();
   const toast = useToast();
@@ -553,7 +562,7 @@ export function UsersAndRolesTab() {
                           checked={selectedPermIds.has(p.id)}
                           onChange={() => togglePerm(p.id)}
                         />
-                        <span>{p.action}</span>
+                        <span>{ACTION_LABELS[p.action] ?? p.action}</span>
                       </label>
                     ))}
                   </div>

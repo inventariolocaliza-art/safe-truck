@@ -2,6 +2,8 @@ import { supabase } from '@/lib/supabase';
 import { DEMO_ENABLED } from '@/lib/demoAuth';
 import type { Database, Json } from '@/types/database.types';
 import { onlyDigits } from '@/utils/formatters';
+import { quotesService } from '@/modules/quotes/services/quotesService';
+import * as demo from '@/modules/settings/services/settingsDemo';
 
 export type CustomerRow = Database['public']['Tables']['customers']['Row'];
 export type SupplierRow = Database['public']['Tables']['suppliers']['Row'];
@@ -92,6 +94,7 @@ export const settingsService = {
       address_json?: Json;
     },
   ) {
+    if (DEMO_ENABLED) return demo.updateCompany(companyId, { ...payload, cnpj: onlyDigits(payload.cnpj) });
     const { data, error } = await supabase
       .from('companies')
       .update({
@@ -107,6 +110,7 @@ export const settingsService = {
 
   // ---- CLIENTES ----
   async listCustomers(companyId: string) {
+    if (DEMO_ENABLED) return demo.loadCustomers(companyId, await quotesService.listCustomers(companyId)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const { data, error } = await supabase
       .from('customers')
       .select('*')
@@ -142,6 +146,8 @@ export const settingsService = {
       notes: payload.notes?.trim() || null,
       is_active: payload.is_active ?? true,
     };
+
+    if (DEMO_ENABLED) return demo.saveCustomer(companyId, await this.listCustomers(companyId), updateBody, payload.id);
 
     if (payload.id) {
       const { data, error } = await supabase
@@ -212,6 +218,7 @@ export const settingsService = {
         ? { ...existing, ...updateBody, updated_at: now }
         : { ...updateBody, id: crypto.randomUUID(), company_id: companyId, bank_info_json: {}, created_at: now, updated_at: now };
       localStorage.setItem(demoSuppliersKey(companyId), JSON.stringify(existing ? rows.map((r) => (r.id === saved.id ? saved : r)) : [...rows, saved]));
+      demo.audit(companyId, 'suppliers', saved.id, existing ? 'UPDATE' : 'INSERT', saved, existing ?? null);
       return saved;
     }
 
@@ -238,6 +245,7 @@ export const settingsService = {
 
   // ---- DEPARTAMENTOS ----
   async listDepartments(companyId: string) {
+    if (DEMO_ENABLED) return demo.listDepartments(companyId).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const { data, error } = await supabase
       .from('departments')
       .select('*')
@@ -256,6 +264,7 @@ export const settingsService = {
       cost_center_code: payload.cost_center_code?.trim() || null,
       is_active: payload.is_active ?? true,
     };
+    if (DEMO_ENABLED) return demo.saveDepartment(companyId, updateBody, payload.id);
     if (payload.id) {
       const { data, error } = await supabase
         .from('departments')
@@ -316,6 +325,7 @@ export const settingsService = {
         ? { ...existing, ...updateBody, updated_at: now }
         : { ...updateBody, id: crypto.randomUUID(), company_id: companyId, created_at: now, updated_at: now };
       localStorage.setItem(demoCategoriesKey(companyId), JSON.stringify(existing ? rows.map((r) => (r.id === saved.id ? saved : r)) : [...rows, saved]));
+      demo.audit(companyId, 'financial_categories', saved.id, existing ? 'UPDATE' : 'INSERT', saved, existing ?? null);
       return saved;
     }
     if (payload.id) {
@@ -340,6 +350,7 @@ export const settingsService = {
 
   // ---- USUÁRIOS & VÍNCULOS ----
   async listMembers(companyId: string): Promise<CompanyMemberItem[]> {
+    if (DEMO_ENABLED) return demo.listMembers(companyId);
     const { data, error } = await supabase
       .from('company_memberships')
       .select(
@@ -372,6 +383,7 @@ export const settingsService = {
       is_active: boolean;
     },
   ) {
+    if (DEMO_ENABLED) return demo.updateMember(companyId, membershipId, payload);
     const { error } = await supabase
       .from('company_memberships')
       .update(payload)
@@ -389,6 +401,7 @@ export const settingsService = {
     departmentId?: string | null;
     expenseMonthlyLimit?: number;
   }) {
+    if (DEMO_ENABLED) return demo.createUser(payload);
     const { data, error } = await supabase.functions.invoke('admin-users', {
       body: payload,
     });
@@ -399,6 +412,7 @@ export const settingsService = {
 
   // ---- PERFIS E PERMISSÕES ----
   async listRoles(companyId: string): Promise<RoleRow[]> {
+    if (DEMO_ENABLED) return demo.listRoles(companyId);
     const { data, error } = await supabase
       .from('roles')
       .select('*')
@@ -410,6 +424,7 @@ export const settingsService = {
   },
 
   async listAllPermissions(): Promise<PermissionRow[]> {
+    if (DEMO_ENABLED) return demo.PERMISSIONS;
     const { data, error } = await supabase
       .from('permissions')
       .select('*')
@@ -420,6 +435,7 @@ export const settingsService = {
   },
 
   async listRolePermissionIds(roleId: string): Promise<string[]> {
+    if (DEMO_ENABLED) return demo.rolePermissionIds(roleId);
     const { data, error } = await supabase
       .from('role_permissions')
       .select('permission_id')
@@ -438,6 +454,10 @@ export const settingsService = {
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_|_$/g, '');
+    if (!payload.name.trim()) throw new Error('Informe o nome do perfil.');
+    if (DEMO_ENABLED) {
+      return demo.createRole(companyId, { code: `${code}_${Date.now().toString().slice(-4)}`, name: payload.name.trim(), description: payload.description?.trim() || null }, payload.permissionIds);
+    }
 
     const { data: role, error } = await supabase
       .from('roles')
@@ -466,6 +486,7 @@ export const settingsService = {
   },
 
   async updateCustomRolePermissions(roleId: string, permissionIds: string[]) {
+    if (DEMO_ENABLED) return demo.setRolePermissions(roleId, permissionIds);
     const { error: delError } = await supabase
       .from('role_permissions')
       .delete()
@@ -485,6 +506,7 @@ export const settingsService = {
 
   // ---- PARÂMETROS GERAIS ----
   async getCompanySettings(companyId: string): Promise<CompanySettingsRow | null> {
+    if (DEMO_ENABLED) return demo.getSettings(companyId);
     const { data, error } = await supabase
       .from('company_settings')
       .select('*')
@@ -504,6 +526,7 @@ export const settingsService = {
       fiscal_environment: 'homologation' | 'production';
     },
   ) {
+    if (DEMO_ENABLED) return demo.updateSettings(companyId, payload);
     const { data, error } = await supabase
       .from('company_settings')
       .update(payload)
@@ -516,6 +539,7 @@ export const settingsService = {
 
   // ---- AUDITORIA ----
   async listAuditLogs(companyId: string, limit = 100): Promise<AuditLogRow[]> {
+    if (DEMO_ENABLED) return demo.listAudit(companyId, limit);
     const { data, error } = await supabase
       .from('audit_logs')
       .select('*')
