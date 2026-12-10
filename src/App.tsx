@@ -24,7 +24,7 @@ import { FinancialPage } from '@/modules/financial/pages/FinancialPage';
 import { BillingPage } from '@/modules/financial/pages/BillingPage';
 import { FleetPage } from '@/modules/fleet/pages/FleetPage';
 import { VehiclePage } from '@/modules/fleet/pages/VehiclePage';
-import { ModulePlaceholder } from '@/components/feedback/ModulePlaceholder';
+import { ExpensesPage } from '@/modules/expenses/pages/ExpensesPage';
 
 // Demo em arquivo único (npm run build:demo) abre via file://, onde só rotas com # funcionam.
 const Router = import.meta.env.MODE === 'singlefile' ? HashRouter : BrowserRouter;
@@ -153,11 +153,9 @@ export function App() {
                     <Route
                       path="/despesas"
                       element={
-                        <ModulePlaceholder
-                          title="Despesas de Funcionários (PWA)"
-                          phase={10}
-                          description="Aplicativo PWA para envio de comprovantes e painel administrativo de aprovação integrado ao financeiro."
-                        />
+                        <PermissionGuard module="expenses">
+                          <ExpensesPage />
+                        </PermissionGuard>
                       }
                     />
                     <Route

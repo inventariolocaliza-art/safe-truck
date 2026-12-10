@@ -36,6 +36,8 @@ export interface FinanceEntry {
   paymentMethod: string | null;
   /** Nota fiscal que originou o título (faturamento). */
   invoiceId: string | null;
+  /** Despesa de funcionário que originou o reembolso (módulo Despesas). */
+  expenseId?: string | null;
   createdAt: string;
   updatedAt: string;
   history: HistoryEntry[];

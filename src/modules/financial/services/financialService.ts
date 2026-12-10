@@ -167,10 +167,25 @@ export const financialService = {
     if (e.invoiceId && (draft.amount !== e.amount || draft.partyId !== e.partyId)) {
       throw new Error('Valor e cliente vêm da nota fiscal; cancele a nota para alterar.');
     }
+    if (e.expenseId && (draft.amount !== e.amount || draft.partyId !== e.partyId)) {
+      throw new Error('Valor e funcionário vêm da despesa aprovada e não podem ser alterados aqui.');
+    }
     const changes = describeChanges(e, draft);
     if (changes.length === 0) return e;
     Object.assign(e, draft, { updatedAt: nowIso() });
     e.history.push(entry(userName, 'Lançamento alterado', changes));
+    persist(companyId, store);
+    return e;
+  },
+
+  /** Reembolso de despesa de funcionário aprovada: título a pagar ao funcionário (módulo Despesas). */
+  async addReimbursement(companyId: string, raw: EntryDraft, userName: string, expenseId: string): Promise<FinanceEntry> {
+    const draft = cleanEntry(raw);
+    validateEntry(draft);
+    const store = await load(companyId);
+    if (store.entries.some((x) => x.expenseId === expenseId)) throw new Error('Esta despesa já foi lançada no Financeiro.');
+    const e: FinanceEntry = { ...newEntry(draft, userName, null, ['Origem: despesa de funcionário aprovada']), expenseId };
+    store.entries.push(e);
     persist(companyId, store);
     return e;
   },
