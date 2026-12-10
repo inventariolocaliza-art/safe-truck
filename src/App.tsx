@@ -22,6 +22,8 @@ import { PurchasesPage } from '@/modules/purchases/pages/PurchasesPage';
 import { PurchaseEditorPage } from '@/modules/purchases/pages/PurchaseEditorPage';
 import { FinancialPage } from '@/modules/financial/pages/FinancialPage';
 import { BillingPage } from '@/modules/financial/pages/BillingPage';
+import { FleetPage } from '@/modules/fleet/pages/FleetPage';
+import { VehiclePage } from '@/modules/fleet/pages/VehiclePage';
 import { ModulePlaceholder } from '@/components/feedback/ModulePlaceholder';
 
 // Demo em arquivo único (npm run build:demo) abre via file://, onde só rotas com # funcionam.
@@ -135,11 +137,17 @@ export function App() {
                     <Route
                       path="/frotas"
                       element={
-                        <ModulePlaceholder
-                          title="Controle de Frotas"
-                          phase={9}
-                          description="Veículos, abastecimentos, consumo médio, manutenções, pneus, multas, seguros e indicadores."
-                        />
+                        <PermissionGuard module="fleet">
+                          <FleetPage />
+                        </PermissionGuard>
+                      }
+                    />
+                    <Route
+                      path="/frotas/:id"
+                      element={
+                        <PermissionGuard module="fleet">
+                          <VehiclePage />
+                        </PermissionGuard>
                       }
                     />
                     <Route

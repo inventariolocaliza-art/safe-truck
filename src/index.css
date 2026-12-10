@@ -443,8 +443,7 @@
   background: #1e293b;
 }
 
-.viz-status-critical,
-.viz-delta-bad {
+.viz-status-critical {
   color: #b91c1c;
 }
 
@@ -452,12 +451,7 @@
   color: #b45309;
 }
 
-.viz-delta-good {
-  color: #006c10;
-}
-
-.dark .viz-status-critical,
-.dark .viz-delta-bad {
+.dark .viz-status-critical {
   color: #f87171;
 }
 
@@ -465,8 +459,172 @@
   color: #fbbf24;
 }
 
-.dark .viz-delta-good {
-  color: #53c556;
+/* ---------- Dashboard em vidro (modules/dashboard) ---------- */
+.dash-glass,
+.dash-glass-inner {
+  border: 1px solid rgb(226 232 240);
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: 0 10px 30px -14px rgb(15 23 42 / 0.18);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.dash-glass {
+  border-radius: 24px;
+}
+
+.dash-glass-inner {
+  border-radius: 20px;
+  background: rgb(248 250 252);
+}
+
+.dark .dash-glass,
+.dark .dash-glass-inner {
+  border-color: rgb(255 255 255 / 0.08);
+  background: rgb(15 23 42 / 0.55);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.05) inset,
+    0 10px 30px -12px rgb(0 0 0 / 0.6);
+}
+
+.dark .dash-glass-inner {
+  background: rgb(30 41 59 / 0.55);
+}
+
+/* Card de destaque (verde). */
+.dash-accent {
+  border-radius: 20px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  background: linear-gradient(160deg, #0f8a6c 0%, #08624d 100%);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.25) inset,
+    0 14px 30px -12px rgb(6 78 59 / 0.6);
+}
+
+.dash-icon-btn,
+.dash-icon-btn-accent {
+  display: inline-flex;
+  height: 2rem;
+  width: 2rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  transition: background-color 0.15s;
+}
+
+.dash-icon-btn {
+  color: #334155;
+  background: #fff;
+  border: 1px solid rgb(226 232 240);
+}
+
+button.dash-icon-btn:hover {
+  background: rgb(241 245 249);
+}
+
+.dark .dash-icon-btn {
+  color: #cbd5e1;
+  background: rgb(255 255 255 / 0.06);
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+.dash-icon-btn-accent {
+  color: #fff;
+  background: rgb(255 255 255 / 0.15);
+  border: 1px solid rgb(255 255 255 / 0.25);
+}
+
+.dash-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 8px;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-pill-good {
+  color: #047857;
+  background: rgb(209 250 229 / 0.85);
+}
+
+.dash-pill-bad {
+  color: #b91c1c;
+  background: rgb(254 226 226 / 0.9);
+}
+
+.dash-pill-neutral {
+  color: #334155;
+  background: rgb(241 245 249);
+}
+
+.dash-pill-onAccent {
+  color: #ecfdf5;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.dark .dash-pill-good {
+  color: #6ee7b7;
+  background: rgb(6 78 59 / 0.55);
+}
+
+.dark .dash-pill-bad {
+  color: #fca5a5;
+  background: rgb(127 29 29 / 0.5);
+}
+
+.dark .dash-pill-neutral {
+  color: #e2e8f0;
+  background: rgb(255 255 255 / 0.08);
+}
+
+/* Botões em pílula do card principal. */
+.dash-btn-dark,
+.dash-btn-light {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  padding: 0.85rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: transform 0.15s, background-color 0.15s;
+}
+
+.dash-btn-dark {
+  color: #fff;
+  background: #2a2420;
+  box-shadow: 0 8px 18px -8px rgb(42 36 32 / 0.7);
+}
+
+.dash-btn-dark:hover {
+  background: #3a322c;
+}
+
+.dash-btn-light {
+  color: #1f1a17;
+  background: #fff;
+  border: 1px solid rgb(203 213 225);
+}
+
+.dash-btn-light:hover {
+  background: rgb(248 250 252);
+}
+
+.dark .dash-btn-dark {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.dark .dash-btn-light {
+  color: #e2e8f0;
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.12);
 }
 
 /* ---------- Impressão da proposta (modules/quotes/components/QuotePrint) ---------- */

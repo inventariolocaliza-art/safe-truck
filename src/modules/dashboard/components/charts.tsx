@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { AlertTriangle, BarChart3, OctagonAlert, Table2 } from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3, OctagonAlert, Table2 } from 'lucide-react';
 
 /* Cores dos gráficos vêm de variáveis CSS (.viz-root em index.css), com tema claro e escuro. */
 
@@ -65,7 +65,7 @@ export function ChartCard({
 }) {
   const [showTable, setShowTable] = useState(false);
   return (
-    <section className={`erp-card viz-root flex flex-col p-5 ${className}`}>
+    <section className={`dash-glass viz-root flex flex-col p-5 ${className}`}>
       <header className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{title}</h2>
@@ -80,7 +80,7 @@ export function ChartCard({
               aria-pressed={showTable}
               title={showTable ? 'Ver gráfico' : 'Ver tabela'}
               aria-label={showTable ? 'Ver gráfico' : 'Ver tabela'}
-              className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="dash-icon-btn"
             >
               {showTable ? <BarChart3 className="h-4 w-4" /> : <Table2 className="h-4 w-4" />}
             </button>
@@ -121,28 +121,42 @@ function DataTable({ columns, rows }: TableData) {
   );
 }
 
-export function StatTile({
+/** Card de métrica no estilo vidro; `accent` é o card de destaque (verde). */
+export function MetricCard({
   label,
   value,
   icon,
   foot,
+  accent = false,
 }: {
   label: string;
   value: string;
   icon: ReactNode;
   foot?: ReactNode;
+  accent?: boolean;
 }) {
   return (
-    <div className="erp-card viz-root flex flex-col gap-3 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-300">
+    <div className={`${accent ? 'dash-accent' : 'dash-glass-inner'} viz-root flex min-h-[148px] flex-col gap-2 p-4`}>
+      <div className="flex items-start justify-between gap-2">
+        <p className={`text-sm font-semibold leading-tight ${accent ? 'text-white' : 'text-slate-800 dark:text-slate-100'}`}>{label}</p>
+        <span className={accent ? 'dash-icon-btn-accent' : 'dash-icon-btn'} aria-hidden="true">
           {icon}
         </span>
       </div>
-      <p className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{value}</p>
-      {foot && <div className="text-xs text-slate-500 dark:text-slate-400">{foot}</div>}
+      <p className={`text-2xl font-bold tracking-tight tabular-nums ${accent ? 'text-white' : 'text-slate-900 dark:text-white'}`}>{value}</p>
+      {foot && <div className={`mt-auto text-xs font-medium ${accent ? 'text-emerald-50' : 'text-slate-600 dark:text-slate-300'}`}>{foot}</div>}
     </div>
+  );
+}
+
+/** Pílula colorida com seta (verde = bom, vermelho = ruim); texto sempre junto, nunca só cor. */
+export function Pill({ tone, up, children }: { tone: 'good' | 'bad' | 'neutral' | 'onAccent'; up?: boolean; children: ReactNode }) {
+  const Icon = up ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className={`dash-pill dash-pill-${tone}`}>
+      {up !== undefined && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
+      {children}
+    </span>
   );
 }
 
@@ -152,6 +166,7 @@ export function Delta({
   previous,
   upIsGood = true,
   neutral = false,
+  onAccent = false,
   period,
 }: {
   current: number;
@@ -159,17 +174,19 @@ export function Delta({
   upIsGood?: boolean;
   /** Sem juízo de bom/ruim (ex.: volume de compras). */
   neutral?: boolean;
+  /** Dentro do card de destaque verde. */
+  onAccent?: boolean;
   period: string;
 }) {
   const pct = previous ? ((current - previous) / previous) * 100 : 0;
-  const good = pct >= 0 === upIsGood;
-  const tone = neutral ? 'text-slate-700 dark:text-slate-200' : good ? 'viz-delta-good' : 'viz-delta-bad';
+  const tone = onAccent ? 'onAccent' : neutral ? 'neutral' : pct >= 0 === upIsGood ? 'good' : 'bad';
   return (
-    <span>
-      <span className={`font-semibold ${tone}`}>
-        {pct >= 0 ? '▲' : '▼'} {Math.abs(pct).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%
-      </span>{' '}
-      vs {period}
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <Pill tone={tone} up={pct >= 0}>
+        {pct >= 0 ? '+' : '−'}
+        {Math.abs(pct).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%
+      </Pill>
+      <span>vs {period}</span>
     </span>
   );
 }

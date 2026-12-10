@@ -1,13 +1,6 @@
 import { useMemo } from 'react';
-import {
-  ArrowDownCircle,
-  ArrowUpCircle,
-  ClipboardList,
-  FileText,
-  FlaskConical,
-  Package,
-  ShoppingCart,
-} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ClipboardList, FileText, FlaskConical, ShoppingCart } from 'lucide-react';
 import { useCompany } from '@/contexts/CompanyContext';
 import { getDashboardData } from '@/modules/dashboard/data/demoDashboard';
 import {
@@ -18,9 +11,10 @@ import {
   formatBRLCompact,
   GroupedColumns,
   MeterList,
+  MetricCard,
+  Pill,
   RankedBars,
   SegmentedBar,
-  StatTile,
   StatusBadge,
 } from '@/modules/dashboard/components/charts';
 
@@ -42,66 +36,101 @@ export function DashboardOverviewPage() {
   const moneyRows = (rows: { label: string; value: number }[]) =>
     [...rows].sort((a, b) => b.value - a.value).map((r) => [r.label, formatBRL(r.value)]);
 
+  const overduePct = d.receivables.total ? (d.receivables.overdue / d.receivables.total) * 100 : 0;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Painel Geral — {activeCompany?.trade_name}
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Indicadores operacionais, financeiros e de frota.
-          </p>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Indicadores operacionais, financeiros e de frota.</p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+        <span className="dash-pill dash-pill-neutral gap-1.5 px-3 py-1">
           <FlaskConical className="h-3.5 w-3.5" />
           Dados de demonstração
         </span>
       </div>
 
       {/* Indicadores principais */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-        <StatTile
-          label="Orçamentos em andamento"
-          value={plural(d.quotes.inProgress, 'orçamento', 'orçamentos')}
-          icon={<FileText className="h-4 w-4" />}
-          foot={`${formatBRL(d.quotes.inProgressValue)} em negociação`}
-        />
-        <StatTile
-          label="Pedidos de compra em aberto"
-          value={plural(d.purchaseOrdersOpen.count, 'pedido', 'pedidos')}
-          icon={<ClipboardList className="h-4 w-4" />}
-          foot={`${formatBRL(d.purchaseOrdersOpen.value)} a receber de fornecedores`}
-        />
-        <StatTile
-          label="Compras realizadas no mês"
-          value={formatBRLCompact(d.purchasesMonth.value)}
-          icon={<ShoppingCart className="h-4 w-4" />}
-          foot={
-            <>
-              {plural(d.purchasesMonth.invoices, 'nota', 'notas')} ·{' '}
-              <Delta current={d.purchasesMonth.value} previous={d.purchasesMonth.previousValue} neutral period="mês anterior" />
-            </>
-          }
-        />
-        <StatTile
-          label="Contas a receber"
-          value={formatBRLCompact(d.receivables.total)}
-          icon={<ArrowDownCircle className="h-4 w-4" />}
-          foot={<StatusBadge level="critical">{formatBRL(d.receivables.overdue)} vencidas</StatusBadge>}
-        />
-        <StatTile
-          label="Contas a pagar"
-          value={formatBRLCompact(d.payables.total)}
-          icon={<ArrowUpCircle className="h-4 w-4" />}
-          foot={<StatusBadge level="warning">{formatBRL(d.payables.dueIn7Days)} vencem em 7 dias</StatusBadge>}
-        />
-        <StatTile
-          label="Saldo de estoque"
-          value={formatBRLCompact(d.inventory.value)}
-          icon={<Package className="h-4 w-4" />}
-          foot={`${plural(d.inventory.items, 'item', 'itens')} em estoque`}
-        />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <section className="dash-glass viz-root flex flex-col gap-5 p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Faturamento do mês</h2>
+            <span className="dash-pill dash-pill-neutral px-2.5 py-1">BRL</span>
+          </div>
+          <div>
+            <p className="text-4xl font-bold tracking-tight text-slate-900 tabular-nums sm:text-5xl dark:text-white">{formatBRL(lastBilling.value)}</p>
+            <p className="mt-2 text-sm font-medium text-slate-600 dark:text-slate-300">
+              <Delta current={lastBilling.value} previous={prevBilling.value} period={prevBilling.month} />
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Link to="/financeiro" className="dash-btn-dark">
+              Ver financeiro
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
+            <Link to="/faturamento" className="dash-btn-light">
+              Ver faturamento
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <dl className="dash-glass-inner grid grid-cols-3 divide-x divide-slate-900/10 p-3 dark:divide-white/10">
+            {[
+              ['A receber', d.receivables.total],
+              ['A pagar', d.payables.total],
+              ['Estoque', d.inventory.value],
+            ].map(([label, value]) => (
+              <div key={label} className="px-3 first:pl-1">
+                <dt className="text-xs text-slate-600 dark:text-slate-400">{label}</dt>
+                <dd className="mt-1 text-sm font-bold tabular-nums text-slate-900 sm:text-base dark:text-white">{formatBRL(Number(value))}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <div className="dash-glass grid grid-cols-1 gap-3 p-3 sm:grid-cols-2">
+          <MetricCard
+            accent
+            label="Compras no mês"
+            value={formatBRLCompact(d.purchasesMonth.value)}
+            icon={<ShoppingCart className="h-4 w-4" />}
+            foot={<Delta current={d.purchasesMonth.value} previous={d.purchasesMonth.previousValue} onAccent period="mês anterior" />}
+          />
+          <MetricCard
+            label="Orçamentos em andamento"
+            value={d.quotes.inProgress.toLocaleString('pt-BR')}
+            icon={<FileText className="h-4 w-4" />}
+            foot={
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <Pill tone="good">
+                  {formatBRLCompact(d.quotes.inProgressValue)}
+                </Pill>
+                em negociação
+              </span>
+            }
+          />
+          <MetricCard
+            label="A receber vencido"
+            value={formatBRLCompact(d.receivables.overdue)}
+            icon={<ArrowDownRight className="h-4 w-4" />}
+            foot={
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <Pill tone="bad">
+                  {overduePct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%
+                </Pill>
+                do total a receber
+              </span>
+            }
+          />
+          <MetricCard
+            label="Pedidos de compra em aberto"
+            value={d.purchaseOrdersOpen.count.toLocaleString('pt-BR')}
+            icon={<ClipboardList className="h-4 w-4" />}
+            foot={`${formatBRLCompact(d.purchaseOrdersOpen.value)} a receber de fornecedores`}
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -111,15 +140,6 @@ export function DashboardOverviewPage() {
           subtitle={`Últimos 12 meses · ${billing[0].month} a ${lastBilling.month}`}
           table={{ columns: ['Mês', 'Faturamento'], rows: billing.map((m) => [m.month, formatBRL(m.value)]) }}
         >
-          <div className="mb-3">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Faturado em {lastBilling.month}</p>
-            <p className="text-5xl font-semibold tracking-tight text-slate-900 dark:text-white">
-              {formatBRLCompact(lastBilling.value)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              <Delta current={lastBilling.value} previous={prevBilling.value} period={prevBilling.month} />
-            </p>
-          </div>
           <AreaTrend data={billing} />
         </ChartCard>
 
