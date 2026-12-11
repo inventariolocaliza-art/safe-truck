@@ -87,3 +87,13 @@ export const loadDemoMemberships = (): UserCompanyMembership[] => {
   const edits = JSON.parse(localStorage.getItem(DEMO_COMPANY_EDITS_KEY) ?? '{}') as Record<string, Partial<CompanyRow>>;
   return demoMemberships.map((m) => ({ ...m, company: { ...m.company, ...edits[m.company_id] } }));
 };
+
+/** Conectado ao banco: apaga uma vez os dados de exemplo que o modo demonstração gravou neste navegador. */
+export function purgeDemoDataOnce() {
+  const flag = 'elevatruck-demo-data-purged';
+  if (DEMO_ENABLED || localStorage.getItem(flag)) return;
+  Object.keys(localStorage)
+    .filter((k) => k.startsWith('elevatruck-demo-'))
+    .forEach((k) => localStorage.removeItem(k));
+  localStorage.setItem(flag, '1');
+}

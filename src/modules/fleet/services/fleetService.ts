@@ -1,3 +1,4 @@
+import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { localToday } from '@/modules/inventory/services/inventoryService';
 import { KIND_LABEL, type FleetRecord, type RecordDraft, type Vehicle, type VehicleDraft } from '@/modules/fleet/types';
 
@@ -27,7 +28,8 @@ export const formatPlate = (p: string) => {
 function load(companyId: string): Store {
   const raw = localStorage.getItem(storageKey(companyId));
   if (raw) return JSON.parse(raw) as Store;
-  const seeded = seed();
+  // Dados de exemplo só no modo demonstração; conectado ao banco começa vazio.
+  const seeded = DEMO_ENABLED ? seed() : { vehicles: [], records: [] };
   persist(companyId, seeded);
   return seeded;
 }

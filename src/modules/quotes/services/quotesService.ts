@@ -1,3 +1,5 @@
+import { supabase } from '@/lib/supabase';
+import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { quoteTotals, round2 } from '@/modules/quotes/quoteMath';
 import { customersKey } from '@/modules/settings/services/settingsDemo';
 import type { CustomerRow } from '@/modules/settings/services/settingsService';
@@ -45,7 +47,8 @@ export function addDays(days: number, from = new Date()) {
 function load(companyId: string): Store {
   const raw = localStorage.getItem(storageKey(companyId));
   if (raw) return JSON.parse(raw) as Store;
-  const seeded = seed(companyId);
+  // Dados de exemplo só no modo demonstração; conectado ao banco começa vazio.
+  const seeded = DEMO_ENABLED ? seed(companyId) : { seq: 0, quotes: [], catalog: [], customers: [] };
   persist(companyId, seeded);
   return seeded;
 }
@@ -332,6 +335,13 @@ export const quotesService = {
   },
 
   async listCustomers(companyId: string): Promise<QuoteCustomer[]> {
+    if (!DEMO_ENABLED) {
+      // Conectado: clientes vêm do cadastro em Configurações > Clientes (tabela customers).
+      const { data, error } = await supabase
+        .from('customers').select('id, name, email').eq('company_id', companyId).eq('is_active', true).order('name');
+      if (error) throw new Error(error.message);
+      return (data ?? []).map((c) => ({ id: c.id, name: c.name, email: c.email ?? '' }));
+    }
     const own = load(companyId).customers;
     // Depois que Configurações > Clientes é aberto, o cadastro de lá passa a valer (só os ativos).
     const raw = localStorage.getItem(customersKey(companyId));

@@ -1,3 +1,4 @@
+import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { localToday } from '@/modules/inventory/services/inventoryService';
 import { quotesService } from '@/modules/quotes/services/quotesService';
 import { settingsService } from '@/modules/settings/services/settingsService';
@@ -39,7 +40,8 @@ const addDays = (date: string, days: number) => {
 async function load(companyId: string): Promise<Store> {
   const raw = localStorage.getItem(storageKey(companyId));
   if (raw) return JSON.parse(raw) as Store;
-  const seeded = await seed(companyId);
+  // Dados de exemplo só no modo demonstração; conectado ao banco começa vazio.
+  const seeded = DEMO_ENABLED ? await seed(companyId) : { entries: [], invoices: [] };
   persist(companyId, seeded);
   return seeded;
 }

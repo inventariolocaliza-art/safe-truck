@@ -1,3 +1,4 @@
+import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { localToday } from '@/modules/inventory/services/inventoryService';
 import { financialService } from '@/modules/financial/services/financialService';
 import { settingsService } from '@/modules/settings/services/settingsService';
@@ -28,7 +29,8 @@ const REIMBURSEMENT_DAYS = 7;
 function load(companyId: string): Expense[] {
   const raw = localStorage.getItem(storageKey(companyId));
   if (raw) return JSON.parse(raw) as Expense[];
-  const seeded = seed();
+  // Dados de exemplo só no modo demonstração; conectado ao banco começa vazio.
+  const seeded = DEMO_ENABLED ? seed() : [];
   persist(companyId, seeded);
   return seeded;
 }

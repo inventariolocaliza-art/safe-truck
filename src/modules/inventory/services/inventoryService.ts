@@ -1,3 +1,4 @@
+import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { movementDelta, round3, validateQuantity } from '@/modules/inventory/stockMath';
 import {
   ORIGINS_BY_TYPE,
@@ -31,7 +32,8 @@ export const localToday = () => new Date().toLocaleDateString('sv-SE'); // AAAA-
 function load(companyId: string): Store {
   const raw = localStorage.getItem(storageKey(companyId));
   if (raw) return JSON.parse(raw) as Store;
-  const seeded = seed(companyId);
+  // Dados de exemplo só no modo demonstração; conectado ao banco começa vazio.
+  const seeded = DEMO_ENABLED ? seed(companyId) : { categories: [], products: [], movements: [] };
   persist(companyId, seeded);
   return seeded;
 }
