@@ -17,7 +17,7 @@ import {
  * shortcut: compras no localStorage do navegador (por empresa) enquanto o banco não está conectado,
  * como em quotesService. Saldos e entradas ficam no módulo de Estoque (inventoryService). Ao conectar
  * o Supabase, trocar o corpo destas funções pelas tabelas e pela RPC receive_purchase da migração
- * 0005_purchases.sql — as assinaturas já são as que as telas usam.
+ * 00051_purchases.sql — as assinaturas já são as que as telas usam.
  */
 
 interface Store {
