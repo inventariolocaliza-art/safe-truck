@@ -10,6 +10,8 @@ export type SupplierRow = Database['public']['Tables']['suppliers']['Row'];
 export type DepartmentRow = Database['public']['Tables']['departments']['Row'];
 export type FinancialCategoryRow = Database['public']['Tables']['financial_categories']['Row'];
 export type CompanySettingsRow = Database['public']['Tables']['company_settings']['Row'];
+export type CompanySettingsUpdate = Database['public']['Tables']['company_settings']['Update'];
+export type FiscalCertificateRow = Database['public']['Tables']['company_fiscal_certificates']['Row'];
 export type AuditLogRow = Database['public']['Tables']['audit_logs']['Row'];
 export type RoleRow = Database['public']['Tables']['roles']['Row'];
 export type PermissionRow = Database['public']['Tables']['permissions']['Row'];
@@ -522,13 +524,7 @@ export const settingsService = {
 
   async updateCompanySettings(
     companyId: string,
-    payload: {
-      default_quote_validity_days: number;
-      require_expense_receipt: boolean;
-      allow_negative_stock: boolean;
-      fiscal_provider: string;
-      fiscal_environment: 'homologation' | 'production';
-    },
+    payload: CompanySettingsUpdate,
   ) {
     if (DEMO_ENABLED) return demo.updateSettings(companyId, payload);
     const { data, error } = await supabase
@@ -539,6 +535,35 @@ export const settingsService = {
       .single();
     if (error) throw new Error(error.message);
     return data;
+  },
+
+  // ---- CERTIFICADO A1 ----
+  async getFiscalCertificate(companyId: string): Promise<FiscalCertificateRow | null> {
+    if (DEMO_ENABLED) return null;
+    // colunas explícitas: o .pfx e a senha criptografados não podem ser lidos pelo navegador (migração 0012)
+    const { data, error } = await supabase
+      .from('company_fiscal_certificates')
+      .select('company_id, subject_name, cert_cnpj, valid_from, valid_until, uploaded_at')
+      .eq('company_id', companyId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data;
+  },
+
+  async uploadFiscalCertificate(companyId: string, file: File, password: string): Promise<FiscalCertificateRow> {
+    if (DEMO_ENABLED) throw new Error('O envio do certificado precisa do servidor: indisponível no modo demonstração.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    const { data, error } = await supabase.functions.invoke('fiscal-certificate', {
+      body: { companyId, pfxBase64: btoa(bin), password },
+    });
+    if (error) {
+      const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+      throw new Error((body?.error as string) ?? error.message);
+    }
+    if (data?.error) throw new Error(data.error as string);
+    return data.certificate as FiscalCertificateRow;
   },
 
   // ---- AUDITORIA ----

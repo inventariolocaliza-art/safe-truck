@@ -5,6 +5,7 @@ import type {
   AuditLogRow,
   CompanyMemberItem,
   CompanySettingsRow,
+  CompanySettingsUpdate,
   CustomerRow,
   DepartmentRow,
   PermissionRow,
@@ -261,20 +262,34 @@ export function createUser(input: { email: string; fullName: string; companyId: 
 
 // ---- PARÂMETROS GERAIS ----
 const settingsKey = (companyId: string) => `elevatruck-demo-company-settings:${companyId}`;
-export const getSettings = (companyId: string) =>
-  read<CompanySettingsRow>(settingsKey(companyId), () => ({
-    company_id: companyId,
-    default_quote_validity_days: 15,
-    require_expense_receipt: true,
-    allow_negative_stock: false,
-    fiscal_provider: 'external',
-    fiscal_environment: 'homologation',
-    params_json: {},
-    created_at: now(),
-    updated_at: now(),
-  }));
-export function updateSettings(companyId: string, patch: Omit<CompanySettingsRow, 'company_id' | 'params_json' | 'created_at' | 'updated_at'>) {
-  if (!Number.isInteger(patch.default_quote_validity_days) || patch.default_quote_validity_days < 1) {
+const defaultSettings = (companyId: string): CompanySettingsRow => ({
+  company_id: companyId,
+  default_quote_validity_days: 15,
+  require_expense_receipt: true,
+  allow_negative_stock: false,
+  fiscal_provider: 'external',
+  fiscal_environment: 'homologation',
+  tax_regime: null,
+  city_ibge_code: null,
+  nfse_service_code: null,
+  nfse_iss_rate: null,
+  nfse_simples_rate: null,
+  nfse_series: 1,
+  nfse_next_number: 1,
+  nfse_note_text: null,
+  nfe_series: 1,
+  nfe_next_number: 1,
+  params_json: {},
+  created_at: now(),
+  updated_at: now(),
+});
+// defaults por baixo: parâmetros salvos antes da migração 0012 ganham os campos fiscais novos
+export const getSettings = (companyId: string): CompanySettingsRow => ({
+  ...defaultSettings(companyId),
+  ...read<CompanySettingsRow>(settingsKey(companyId), () => defaultSettings(companyId)),
+});
+export function updateSettings(companyId: string, patch: CompanySettingsUpdate) {
+  if (patch.default_quote_validity_days !== undefined && (!Number.isInteger(patch.default_quote_validity_days) || patch.default_quote_validity_days < 1)) {
     throw new Error('A validade do orçamento deve ser de pelo menos 1 dia.'); // mesmo CHECK da migração 0001
   }
   const before = getSettings(companyId);

@@ -249,6 +249,16 @@ export interface Database {
           allow_negative_stock: boolean;
           fiscal_provider: string;
           fiscal_environment: 'homologation' | 'production';
+          tax_regime: 'mei' | 'simples_nacional' | 'normal' | null;
+          city_ibge_code: string | null;
+          nfse_service_code: string | null;
+          nfse_iss_rate: number | null;
+          nfse_simples_rate: number | null;
+          nfse_series: number;
+          nfse_next_number: number;
+          nfse_note_text: string | null;
+          nfe_series: number;
+          nfe_next_number: number;
           params_json: Json;
           created_at: string;
           updated_at: string;
@@ -260,6 +270,16 @@ export interface Database {
           allow_negative_stock?: boolean;
           fiscal_provider?: string;
           fiscal_environment?: 'homologation' | 'production';
+          tax_regime?: 'mei' | 'simples_nacional' | 'normal' | null;
+          city_ibge_code?: string | null;
+          nfse_service_code?: string | null;
+          nfse_iss_rate?: number | null;
+          nfse_simples_rate?: number | null;
+          nfse_series?: number;
+          nfse_next_number?: number;
+          nfse_note_text?: string | null;
+          nfe_series?: number;
+          nfe_next_number?: number;
           params_json?: Json;
         };
         Update: {
@@ -268,9 +288,33 @@ export interface Database {
           allow_negative_stock?: boolean;
           fiscal_provider?: string;
           fiscal_environment?: 'homologation' | 'production';
+          tax_regime?: 'mei' | 'simples_nacional' | 'normal' | null;
+          city_ibge_code?: string | null;
+          nfse_service_code?: string | null;
+          nfse_iss_rate?: number | null;
+          nfse_simples_rate?: number | null;
+          nfse_series?: number;
+          nfse_next_number?: number;
+          nfse_note_text?: string | null;
+          nfe_series?: number;
+          nfe_next_number?: number;
           params_json?: Json;
           updated_at?: string;
         };
+        Relationships: [];
+      };
+      company_fiscal_certificates: {
+        /** só estas colunas podem ser lidas pelo navegador; o .pfx e a senha criptografados ficam no servidor */
+        Row: {
+          company_id: string;
+          subject_name: string;
+          cert_cnpj: string | null;
+          valid_from: string;
+          valid_until: string;
+          uploaded_at: string;
+        };
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
         Relationships: [];
       };
       audit_logs: {

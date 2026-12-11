@@ -19,3 +19,10 @@ Copie `.env.example` para `.env` na raiz do projeto e preencha:
 - `VITE_SUPABASE_ANON_KEY`
 
 > Nunca exponha a chave `service_role` no frontend ou no repositório Git.
+
+## Certificado A1 (emissão de NF-e / NFS-e)
+O certificado de cada empresa é enviado em **Configurações → Fiscal** e passa pela Edge Function `fiscal-certificate`, que confere a senha, a validade e o CNPJ, e grava o arquivo criptografado (migração 0012).
+```bash
+supabase secrets set FISCAL_CERT_KEY=$(openssl rand -base64 32)   # guarde uma cópia: sem ela os certificados gravados não abrem
+supabase functions deploy fiscal-certificate
+```

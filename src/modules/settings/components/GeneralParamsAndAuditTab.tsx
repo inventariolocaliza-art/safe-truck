@@ -16,8 +16,6 @@ export function GeneralParamsAndAuditTab() {
   const [validityDays, setValidityDays] = useState(15);
   const [requireReceipt, setRequireReceipt] = useState(true);
   const [allowNegativeStock, setAllowNegativeStock] = useState(false);
-  const [fiscalProvider, setFiscalProvider] = useState('external');
-  const [fiscalEnv, setFiscalEnv] = useState<'homologation' | 'production'>('homologation');
 
   const { data: settings, isLoading: loadingSettings } = useQuery({
     queryKey: ['company-settings', activeCompany?.id],
@@ -36,8 +34,6 @@ export function GeneralParamsAndAuditTab() {
     setValidityDays(settings.default_quote_validity_days);
     setRequireReceipt(settings.require_expense_receipt);
     setAllowNegativeStock(settings.allow_negative_stock);
-    setFiscalProvider(settings.fiscal_provider);
-    setFiscalEnv(settings.fiscal_environment);
   }, [settings]);
 
   const saveMutation = useMutation({
@@ -46,8 +42,6 @@ export function GeneralParamsAndAuditTab() {
         default_quote_validity_days: validityDays,
         require_expense_receipt: requireReceipt,
         allow_negative_stock: allowNegativeStock,
-        fiscal_provider: fiscalProvider,
-        fiscal_environment: fiscalEnv,
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['company-settings', activeCompany?.id] });
@@ -94,34 +88,6 @@ export function GeneralParamsAndAuditTab() {
                   value={validityDays}
                   onChange={(e) => setValidityDays(Number(e.target.value) || 15)}
                 />
-              </div>
-
-              <div>
-                <label className="erp-label">Provedor de Notas Fiscais</label>
-                <select
-                  disabled={!canUpdate}
-                  className="erp-input"
-                  value={fiscalProvider}
-                  onChange={(e) => setFiscalProvider(e.target.value)}
-                >
-                  <option value="external">Registro Externo / Manual</option>
-                  <option value="focusnfe">Focus NFe (API)</option>
-                  <option value="plugnotas">PlugNotas (API)</option>
-                  <option value="nuvemfiscal">Nuvem Fiscal (API)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="erp-label">Ambiente Fiscal</label>
-                <select
-                  disabled={!canUpdate}
-                  className="erp-input"
-                  value={fiscalEnv}
-                  onChange={(e) => setFiscalEnv(e.target.value as 'homologation' | 'production')}
-                >
-                  <option value="homologation">Homologação (Testes)</option>
-                  <option value="production">Produção</option>
-                </select>
               </div>
             </div>
 

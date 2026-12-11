@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Building2, FolderTree, Shield, Sliders, Truck, Users } from 'lucide-react';
+import { Building2, FileKey2, FolderTree, Shield, Sliders, Truck, Users } from 'lucide-react';
 import { CompaniesTab } from '@/modules/settings/components/CompaniesTab';
 import { CustomersTab } from '@/modules/settings/components/CustomersTab';
 import { SuppliersTab } from '@/modules/settings/components/SuppliersTab';
 import { DepartmentsAndCategoriesTab } from '@/modules/settings/components/DepartmentsAndCategoriesTab';
 import { UsersAndRolesTab } from '@/modules/settings/components/UsersAndRolesTab';
 import { GeneralParamsAndAuditTab } from '@/modules/settings/components/GeneralParamsAndAuditTab';
+import { FiscalTab } from '@/modules/settings/components/FiscalTab';
 
 type SettingsTabKey =
   | 'companies'
@@ -13,6 +14,7 @@ type SettingsTabKey =
   | 'suppliers'
   | 'structure'
   | 'access'
+  | 'fiscal'
   | 'params';
 
 const TABS: Array<{ key: SettingsTabKey; label: string; icon: typeof Building2 }> = [
@@ -21,6 +23,7 @@ const TABS: Array<{ key: SettingsTabKey; label: string; icon: typeof Building2 }
   { key: 'suppliers', label: 'Fornecedores', icon: Truck },
   { key: 'structure', label: 'Departamentos & Categorias', icon: FolderTree },
   { key: 'access', label: 'Usuários & Permissões', icon: Shield },
+  { key: 'fiscal', label: 'Fiscal (NF-e / NFS-e)', icon: FileKey2 },
   { key: 'params', label: 'Parâmetros & Auditoria', icon: Sliders },
 ];
 
@@ -66,6 +69,7 @@ export function SettingsPage() {
         {activeTab === 'suppliers' && <SuppliersTab />}
         {activeTab === 'structure' && <DepartmentsAndCategoriesTab />}
         {activeTab === 'access' && <UsersAndRolesTab />}
+        {activeTab === 'fiscal' && <FiscalTab />}
         {activeTab === 'params' && <GeneralParamsAndAuditTab />}
       </div>
     </div>
