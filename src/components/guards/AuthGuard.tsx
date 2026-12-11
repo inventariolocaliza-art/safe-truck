@@ -28,7 +28,11 @@ export function AuthGuard() {
     return <ChangePasswordPage />;
   }
 
-  if (memberships.length === 0 && location.pathname !== '/onboarding') {
+  if (
+    memberships.length === 0 &&
+    location.pathname !== '/onboarding' &&
+    !sessionStorage.getItem('skipOnboarding')
+  ) {
     return <Navigate to="/onboarding" replace />;
   }
 

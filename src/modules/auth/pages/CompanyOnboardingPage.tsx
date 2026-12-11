@@ -233,6 +233,16 @@ export function CompanyOnboardingPage() {
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               Ativar Eleva Truck e Safe Truck
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                sessionStorage.setItem('skipOnboarding', '1');
+                navigate('/', { replace: true });
+              }}
+              className="erp-btn-secondary w-full"
+            >
+              Pular por agora
+            </button>
           </form>
         </div>
       </div>
