@@ -48,6 +48,9 @@ const ACTIVE_COMPANY_KEY = 'elevatruck-active-company-id';
 
 export function CompanyProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  // o id, não o objeto: ao voltar para a aba o Supabase renova o token e entrega outro objeto do mesmo usuário,
+  // e recarregar aqui trocava a tela inteira pelo "Carregando", perdendo a página aberta
+  const userId = user?.id ?? null;
   const [memberships, setMemberships] = useState<UserCompanyMembership[]>([]);
   const [activeCompanyId, setActiveCompanyId] = useState<string | null>(() =>
     localStorage.getItem(ACTIVE_COMPANY_KEY),
@@ -58,7 +61,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
 
   const loadMemberships = useCallback(async () => {
     // Sem banco, o usuário logado só pode ser o admin temporário (lib/demoAuth).
-    if (user && !isSupabaseConfigured) {
+    if (userId && !isSupabaseConfigured) {
       const demoMemberships = loadDemoMemberships();
       setMemberships(demoMemberships);
       const saved = localStorage.getItem(ACTIVE_COMPANY_KEY);
@@ -66,7 +69,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       return;
     }
-    if (!user || !isSupabaseConfigured) {
+    if (!userId || !isSupabaseConfigured) {
       setMemberships([]);
       setPermissions(new Set());
       setLoading(false);
@@ -90,7 +93,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
         role:roles(id, code, name, description)
       `,
       )
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .eq('is_active', true);
 
     if (queryError) {
@@ -128,7 +131,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
     }
 
     setLoading(false);
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     void loadMemberships();
