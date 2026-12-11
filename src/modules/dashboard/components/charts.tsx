@@ -29,6 +29,7 @@ function useWidth<T extends HTMLElement>() {
 
 /** Ticks "redondos" de 0 até acima do máximo. */
 function niceTicks(max: number, count = 4) {
+  if (!(max > 0)) return [0, 1]; // tudo zerado: eixo mínimo em vez de NaN
   const raw = max / count;
   const mag = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
@@ -407,6 +408,7 @@ export function RankedBars({ data }: { data: { label: string; value: number }[] 
   const sorted = [...data].sort((a, b) => b.value - a.value);
   const max = sorted[0]?.value || 1;
   const total = sorted.reduce((s, d) => s + d.value, 0);
+  if (!sorted.length) return <EmptyChart text="Nenhum lançamento no período." />;
   return (
     <ul className="space-y-3">
       {sorted.map((d) => (
@@ -473,6 +475,7 @@ export function SegmentedBar({ parts }: { parts: { label: string; value: number;
 /* ---------- Lista de medidores (estoque atual x mínimo) ---------- */
 
 export function MeterList({ items }: { items: { name: string; unit: string; current: number; minimum: number }[] }) {
+  if (!items.length) return <EmptyChart text="Nenhum produto abaixo do mínimo." />;
   return (
     <ul className="space-y-3.5">
       {items.map((it) => {
@@ -502,4 +505,8 @@ export function MeterList({ items }: { items: { name: string; unit: string; curr
       })}
     </ul>
   );
+}
+
+export function EmptyChart({ text }: { text: string }) {
+  return <p className="flex h-full min-h-24 items-center justify-center text-sm text-slate-500 dark:text-slate-400">{text}</p>;
 }

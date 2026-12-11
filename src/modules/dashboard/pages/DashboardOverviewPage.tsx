@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, ClipboardList, FileText, FlaskConical, ShoppingCart } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ClipboardList, FileText, FlaskConical, Loader2, ShoppingCart } from 'lucide-react';
 import { useCompany } from '@/contexts/CompanyContext';
 import { getDashboardData } from '@/modules/dashboard/data/demoDashboard';
+import { getLiveDashboardData } from '@/modules/dashboard/data/liveDashboard';
+import { DEMO_ENABLED } from '@/lib/demoAuth';
 import {
   AreaTrend,
   ChartCard,
@@ -22,7 +24,21 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt
 
 export function DashboardOverviewPage() {
   const { activeCompany } = useCompany();
-  const d = useMemo(() => getDashboardData(activeCompany?.id), [activeCompany?.id]);
+  const { data: d, error } = useQuery({
+    queryKey: ['dashboard', activeCompany?.id],
+    queryFn: () => (DEMO_ENABLED ? getDashboardData(activeCompany?.id) : getLiveDashboardData(activeCompany!.id)),
+    enabled: Boolean(activeCompany),
+    staleTime: 0,
+  });
+
+  if (error) return <p className="text-sm text-red-600">Erro ao carregar o painel: {(error as Error).message}</p>;
+  if (!d) {
+    return (
+      <div className="flex justify-center py-20">
+        <Loader2 className="h-6 w-6 animate-spin text-brand-600" />
+      </div>
+    );
+  }
 
   const billing = d.monthlyBilling;
   const lastBilling = billing[billing.length - 1];
@@ -47,10 +63,12 @@ export function DashboardOverviewPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Indicadores operacionais, financeiros e de frota.</p>
         </div>
-        <span className="dash-pill dash-pill-neutral gap-1.5 px-3 py-1">
-          <FlaskConical className="h-3.5 w-3.5" />
-          Dados de demonstração
-        </span>
+        {DEMO_ENABLED && (
+          <span className="dash-pill dash-pill-neutral gap-1.5 px-3 py-1">
+            <FlaskConical className="h-3.5 w-3.5" />
+            Dados de demonstração
+          </span>
+        )}
       </div>
 
       {/* Indicadores principais */}
