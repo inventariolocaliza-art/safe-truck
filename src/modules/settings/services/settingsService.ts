@@ -405,7 +405,11 @@ export const settingsService = {
     const { data, error } = await supabase.functions.invoke('admin-users', {
       body: payload,
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      // Status 4xx: a mensagem útil vem no corpo da resposta da função.
+      const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+      throw new Error((body?.error as string) ?? error.message);
+    }
     if (data?.error) throw new Error(data.error as string);
     return data;
   },

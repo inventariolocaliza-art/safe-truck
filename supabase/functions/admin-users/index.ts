@@ -79,22 +79,30 @@ Deno.serve(async (req) => {
     // Cliente administrativo (somente servidor)
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
-    const { data: created, error: createError } = await adminClient.auth.admin.createUser({
-      email: payload.email.trim().toLowerCase(),
-      password: payload.password,
-      email_confirm: true,
-      user_metadata: { full_name: payload.fullName.trim() },
-    });
-
-    if (createError || !created.user) {
-      return new Response(JSON.stringify({ error: createError?.message ?? 'Erro ao criar usuário.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    const email = payload.email.trim().toLowerCase();
+    // Usuário novo: senha inicial e troca obrigatória no 1º acesso. Já existente (outra empresa): só vincula.
+    let userId: string;
+    const { data: existing } = await adminClient.from('profiles').select('id').eq('email', email).maybeSingle();
+    if (existing) {
+      userId = existing.id;
+    } else {
+      const { data: created, error: createError } = await adminClient.auth.admin.createUser({
+        email,
+        password: payload.password,
+        email_confirm: true,
+        user_metadata: { full_name: payload.fullName.trim(), must_change_password: true },
       });
+      if (createError || !created.user) {
+        return new Response(JSON.stringify({ error: createError?.message ?? 'Erro ao criar usuário.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      userId = created.user.id;
     }
 
     const { error: membershipError } = await adminClient.from('company_memberships').insert({
-      user_id: created.user.id,
+      user_id: userId,
       company_id: payload.companyId,
       role_id: payload.roleId,
       department_id: payload.departmentId ?? null,
@@ -103,14 +111,15 @@ Deno.serve(async (req) => {
     });
 
     if (membershipError) {
-      return new Response(JSON.stringify({ error: membershipError.message }), {
+      const msg = membershipError.code === '23505' ? 'Este usuário já está vinculado a esta empresa.' : membershipError.message;
+      return new Response(JSON.stringify({ error: msg }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
     return new Response(
-      JSON.stringify({ userId: created.user.id, email: created.user.email }),
+      JSON.stringify({ userId, email, existing: Boolean(existing) }),
       {
         status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },

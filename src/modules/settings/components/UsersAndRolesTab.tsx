@@ -35,6 +35,9 @@ const ACTION_LABELS: Record<string, string> = {
   export: 'Exportar',
 };
 
+// Pedido do cliente: senha inicial padrão; o usuário é obrigado a trocar no primeiro acesso.
+const DEFAULT_PASSWORD = '123456';
+
 export function UsersAndRolesTab() {
   const { activeCompany, hasPermission } = useCompany();
   const toast = useToast();
@@ -54,7 +57,7 @@ export function UsersAndRolesTab() {
   const [createUserModal, setCreateUserModal] = useState(false);
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
-  const [newPassword, setNewPassword] = useState('');
+  const [newPassword, setNewPassword] = useState(DEFAULT_PASSWORD);
   const [newRoleId, setNewRoleId] = useState('');
   const [newDeptId, setNewDeptId] = useState('');
   const [newLimit, setNewLimit] = useState('0');
@@ -126,13 +129,13 @@ export function UsersAndRolesTab() {
         departmentId: newDeptId || null,
         expenseMonthlyLimit: Number(newLimit) || 0,
       }),
-    onSuccess: () => {
+    onSuccess: (data) => {
       void qc.invalidateQueries({ queryKey: ['company-members', activeCompany?.id] });
-      toast.success('Usuário criado e vinculado à empresa.');
+      toast.success(data?.existing ? 'Usuário já existente vinculado à empresa.' : 'Usuário criado. No primeiro acesso ele troca a senha.');
       setCreateUserModal(false);
       setNewName('');
       setNewEmail('');
-      setNewPassword('');
+      setNewPassword(DEFAULT_PASSWORD);
     },
     onError: (err) =>
       toast.error(
@@ -435,10 +438,10 @@ export function UsersAndRolesTab() {
               />
             </div>
             <div>
-              <label className="erp-label">Senha Inicial *</label>
+              <label className="erp-label">Senha inicial * (trocada no 1º acesso; ignorada se o usuário já existe)</label>
               <input
                 required
-                type="password"
+                type="text"
                 minLength={6}
                 className="erp-input"
                 value={newPassword}

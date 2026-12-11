@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/contexts/CompanyContext';
+import { ChangePasswordPage } from '@/modules/auth/pages/ChangePasswordPage';
 
 export function AuthGuard() {
   const { user, loading: authLoading } = useAuth();
@@ -21,6 +22,10 @@ export function AuthGuard() {
 
   if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (user.user_metadata?.must_change_password) {
+    return <ChangePasswordPage />;
   }
 
   if (memberships.length === 0 && location.pathname !== '/onboarding') {
