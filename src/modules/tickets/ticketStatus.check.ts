@@ -41,3 +41,15 @@ assert.equal(ticketFinalTotal({ id: 'o', number: 'OS', status: 'finished', total
   { status: 'approved', amount: 150.5, requestedAt: '' }, { status: 'rejected', amount: 99, requestedAt: '' }, { status: 'pending', amount: 10, requestedAt: '' },
 ] }), 1150.5);
 console.log('ticketStatus ok');
+
+// Checklist de entrada: fotos obrigatórias, fotos de avaria quando há avaria, todos os itens marcados.
+{
+  const { checklistProblems, blankInspection, ENTRY_PHOTOS } = await import('./types.ts');
+  const allPhotos = Object.fromEntries(ENTRY_PHOTOS.map((p) => [p.key, 'x.jpg']));
+  const done = blankInspection().map((i) => ({ ...i, result: 'conforme' as const }));
+  assert.equal(blankInspection().length, 28);
+  assert.deepEqual(checklistProblems({ entryPhotos: allPhotos, inspection: done, damages: '', photos: [] }), []);
+  assert.equal(checklistProblems({ entryPhotos: { ...allPhotos, horimetro: '' }, inspection: done, damages: '', photos: [] }).length, 1);
+  assert.equal(checklistProblems({ entryPhotos: allPhotos, inspection: done, damages: 'risco porta', photos: [] }).length, 1);
+  assert.match(checklistProblems({ entryPhotos: allPhotos, inspection: blankInspection(), damages: '', photos: [] })[0], /itens: 1, 2/);
+}

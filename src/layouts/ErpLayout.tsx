@@ -39,9 +39,9 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard, module: 'dashboard', phase: 4, description: 'Visão geral da empresa' },
+  { label: 'Atendimentos', to: '/atendimentos', icon: ClipboardCheck, module: 'quotes', phase: 6, description: 'Recepção e checklist do veículo' },
   { label: 'Orçamentos', to: '/orcamentos', icon: FileText, module: 'quotes', phase: 5, description: 'Propostas e aprovações' },
-  { label: 'Atendimentos', to: '/atendimentos', icon: ClipboardCheck, module: 'quotes', phase: 6, description: 'Checklist de entrada ao encerramento, com status automático' },
-  { label: 'Ordens de Serviço (OS)', to: '/pedidos-compra', icon: ClipboardList, module: 'purchase_orders', phase: 6, description: 'Geradas de orçamentos aprovados: execução, adicionais e finalização' },
+  { label: 'Ordens de Serviço (OS)', to: '/pedidos-compra', icon: ClipboardList, module: 'purchase_orders', phase: 6, description: 'Execução, adicionais e finalização' },
   { label: 'Compras', to: '/compras', icon: ShoppingCart, module: 'purchases', phase: 6, description: 'Entradas e notas de compra' },
   { label: 'Estoque', to: '/estoque', icon: Package, module: 'inventory', phase: 7, description: 'Peças, saldos e movimentações' },
   { label: 'Financeiro', to: '/financeiro', icon: Wallet, module: 'financial', phase: 8, description: 'Contas a pagar e a receber' },
@@ -278,8 +278,7 @@ function buildTopMenu(visible: NavItem[]): DropdownNavItem[] {
       id: 2,
       label: 'Operações',
       subMenus: [
-        section('Comercial', ['/orcamentos']),
-        section('Serviços', ['/atendimentos', '/pedidos-compra']),
+        section('Serviços', ['/atendimentos', '/orcamentos', '/pedidos-compra']),
         section('Suprimentos', ['/compras', '/estoque']),
       ],
     },

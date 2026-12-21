@@ -18,7 +18,72 @@ export interface TicketChecklist {
   generalCondition: string;
   damages: string;
   customerReport: string;
+  /** Fotos das avarias (obrigatórias quando há avaria descrita). */
   photos: string[];
+  entryPhotos: Partial<Record<EntryPhotoKey, string>>;
+  inspection: InspectionItem[];
+}
+
+export type EntryPhotoKey = 'placa' | 'odometro' | 'horimetro' | 'frente' | 'lado_esquerdo' | 'lado_direito' | 'traseira';
+export const ENTRY_PHOTOS: { key: EntryPhotoKey; label: string }[] = [
+  { key: 'placa', label: 'Placa' },
+  { key: 'odometro', label: 'Odômetro' },
+  { key: 'horimetro', label: 'Horímetro' },
+  { key: 'frente', label: 'Frente' },
+  { key: 'lado_esquerdo', label: 'Lado esquerdo' },
+  { key: 'lado_direito', label: 'Lado direito' },
+  { key: 'traseira', label: 'Traseira' },
+];
+
+export type InspectionResult = 'conforme' | 'nao_conforme';
+export interface InspectionItem {
+  item: number;
+  activity: string;
+  detail: string;
+  result: InspectionResult | null;
+}
+
+const INSPECTION: [string, string][] = [
+  ['Códigos de falha', 'Verificar se há falhas ativas com a ferramenta de diagnósticos'],
+  ['Filtro de ar do motor', 'Trocar'],
+  ['Freio hidráulico: alavanca do freio de estacionamento', 'Verificar curso e regular, se necessário'],
+  ['Sistema de arrefecimento', 'Verificar o nível do líquido e a concentração de aditivo e corrigir, se necessário'],
+  ['Sensores de nível do sistema de arrefecimento', 'Verificar ligação elétrica'],
+  ['Filtro separador de água do combustível', 'Trocar'],
+  ['Lonas dos freios', 'Verificar desgaste e regular folga'],
+  ['Eixos came e ajustadores dos freios dianteiros e traseiros', 'Lubrificar'],
+  ['Reservatórios de ar dos freios', 'Drenar'],
+  ['Sistema pneumático', 'Verificar vazamentos e passagem anormal de óleo pelo compressor'],
+  ['Óleo do motor', 'Trocar'],
+  ['Filtro de óleo', 'Trocar'],
+  ['Filtro de combustível', 'Trocar'],
+  ['Cardan e diferencial', 'Verificar cruzetas e flanges'],
+  ['Alavanca de freio e câmbio', 'Verificar fixação e folga'],
+  ['Sistema de arrefecimento: mangueiras e tubulação', 'Verificar quanto a vazamentos e estado'],
+  ['Correia do motor', 'Lubrificar'],
+  ['Tensor da correia do motor', 'Verificar estado e fixações'],
+  ['Tubulação entre o filtro de ar e o motor', 'Verificar estado e fixação'],
+  ['Caixa de mudanças', 'Verificar nível, aspecto e se há vazamento'],
+  ['Embreagem', 'Verificar curso e operação'],
+  ['Terminais esféricos da direção', 'Verificar folga'],
+  ['Direção hidráulica', 'Verificar nível do fluido e ruído'],
+  ['Eixo traseiro: diferencial e cubo de roda', 'Verificar quanto a vazamentos e nível/aspecto do óleo'],
+  ['Árvore de transmissão: luvas deslizantes', 'Lubrificação'],
+  ['Limpadores de para-brisa', 'Verificar estado da palheta'],
+  ['Mangas de eixo', 'Verificar folga e lubrificação'],
+  ['Indicador de próxima manutenção', 'Ajustar no painel e aplicar etiqueta'],
+];
+export const blankInspection = (): InspectionItem[] => INSPECTION.map(([activity, detail], i) => ({ item: i + 1, activity, detail, result: null }));
+
+/** O que falta no checklist de entrada; vazio quando está completo. O banco repete as mesmas regras (0021). */
+export function checklistProblems(c: Pick<TicketChecklist, 'entryPhotos' | 'inspection' | 'damages' | 'photos'>): string[] {
+  const problems: string[] = [];
+  const missing = ENTRY_PHOTOS.filter((p) => !c.entryPhotos[p.key]).map((p) => p.label);
+  if (missing.length) problems.push(`Fotos obrigatórias: ${missing.join(', ')}.`);
+  if (c.damages.trim() && c.photos.length === 0) problems.push('Avarias descritas: anexe as fotos das avarias.');
+  const open = c.inspection.filter((i) => !i.result).map((i) => i.item);
+  if (!c.inspection.length || open.length) problems.push(`Marque Conforme ou Não conforme nos itens: ${open.join(', ') || 'todos'}.`);
+  return problems;
 }
 
 export interface TestItem {

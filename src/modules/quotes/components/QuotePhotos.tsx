@@ -18,7 +18,7 @@ function PhotoTile({ src, n }: { src: string; n: number }) {
 }
 
 /** Grade de fotos: o quadrante "+" abre câmera ou galeria (sem `capture`, o celular oferece as duas). */
-export function QuotePhotos({ photos, editable, onChange }: { photos: string[]; editable: boolean; onChange: (photos: string[]) => void }) {
+export function QuotePhotos({ photos, editable, onChange, max = MAX_PHOTOS }: { photos: string[]; editable: boolean; onChange: (photos: string[]) => void; max?: number }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +76,7 @@ export function QuotePhotos({ photos, editable, onChange }: { photos: string[]; 
             )}
           </div>
         ))}
-        {editable && photos.length < MAX_PHOTOS && (
+        {editable && photos.length < max && (
           <button
             type="button"
             onClick={() => void openPicker()}

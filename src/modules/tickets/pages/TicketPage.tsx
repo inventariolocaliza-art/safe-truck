@@ -19,7 +19,7 @@ import { localToday } from '@/modules/inventory/services/inventoryService';
 import { formatPlate, normalizePlate } from '@/modules/fleet/services/fleetService';
 import { ticketsService } from '@/modules/tickets/services/ticketsService';
 import { ticketFinalTotal, type TicketStatus } from '@/modules/tickets/ticketStatus';
-import { DEFAULT_TEST_ITEMS, FUEL_LEVELS, type TestItem, type Ticket, type TicketChecklist } from '@/modules/tickets/types';
+import { DEFAULT_TEST_ITEMS, ENTRY_PHOTOS, FUEL_LEVELS, blankInspection, type InspectionItem, type TestItem, type Ticket, type TicketChecklist } from '@/modules/tickets/types';
 import { TicketStatusBadge, statusOf } from '@/modules/tickets/pages/TicketsPage';
 import { formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 
@@ -40,13 +40,16 @@ const emptyChecklist = (): TicketChecklist => ({
   damages: '',
   customerReport: '',
   photos: [],
+  entryPhotos: {},
+  inspection: blankInspection(),
 });
 
 const toChecklist = (t: Ticket): TicketChecklist => ({
   customerId: t.customerId, customerName: t.customerName, customerPhone: t.customerPhone, customerEmail: t.customerEmail,
   vehiclePlate: t.vehiclePlate, vehicleBrand: t.vehicleBrand, vehicleModel: t.vehicleModel, vehicleYear: t.vehicleYear,
   odometer: t.odometer, fuelLevel: t.fuelLevel, generalCondition: t.generalCondition, damages: t.damages,
-  customerReport: t.customerReport, photos: t.photos,
+  customerReport: t.customerReport, photos: t.photos, entryPhotos: t.entryPhotos,
+  inspection: t.inspection.length ? t.inspection : blankInspection(),
 });
 
 /** Etapas do fluxo, na ordem do processo, com o status a partir do qual cada uma está concluída. */
@@ -84,6 +87,87 @@ function Field({ label, id, children, wide }: { label: string; id: string; child
     <div className={wide ? 'sm:col-span-2 lg:col-span-3' : ''}>
       <label className="erp-label" htmlFor={id}>{label}</label>
       {children}
+    </div>
+  );
+}
+
+/** As 7 fotos obrigatórias da entrada, uma por quadro. Sem onChange, só exibe. */
+function EntryPhotos({ value, onChange }: { value: TicketChecklist['entryPhotos']; onChange?: (v: TicketChecklist['entryPhotos']) => void }) {
+  return (
+    <div>
+      <p className="erp-label">Fotos obrigatórias{onChange ? ' *' : ''}</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        {ENTRY_PHOTOS.map((p) => (
+          <div key={p.key}>
+            <p className={`mb-1 text-xs font-medium ${value[p.key] ? 'text-slate-600 dark:text-slate-300' : 'text-red-600'}`}>{p.label}</p>
+            <QuotePhotos
+              max={1}
+              photos={value[p.key] ? [value[p.key]!] : []}
+              editable={Boolean(onChange)}
+              onChange={(list) => onChange?.({ ...value, [p.key]: list[0] ?? '' })}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Inspeção de entrada: cada item é Conforme ou Não conforme. Sem onChange, só exibe. */
+function InspectionTable({ items, onChange }: { items: InspectionItem[]; onChange?: (v: InspectionItem[]) => void }) {
+  const nok = items.filter((i) => i.result === 'nao_conforme').length;
+  return (
+    <div>
+      <p className="erp-label">
+        Inspeção de entrada{onChange ? ' *' : ''} {nok > 0 && <span className="text-red-600">· {nok} não conforme{nok > 1 ? 's' : ''}</span>}
+      </p>
+      <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+        <table className="w-full min-w-[640px] text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-900/60">
+            <tr>
+              <th className="px-3 py-2">#</th>
+              <th className="px-3 py-2">Atividade</th>
+              <th className="px-3 py-2">Detalhamento</th>
+              <th className="px-3 py-2">Check</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {items.map((it, idx) => (
+              <tr key={it.item} className={it.result === 'nao_conforme' ? 'bg-red-50/60 dark:bg-red-950/30' : ''}>
+                <td className="px-3 py-2 tabular-nums text-slate-500">{it.item}</td>
+                <td className="px-3 py-2 font-medium text-slate-900 dark:text-white">{it.activity}</td>
+                <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{it.detail}</td>
+                <td className="px-3 py-2">
+                  {onChange ? (
+                    <div role="radiogroup" aria-label={`Item ${it.item}: ${it.activity}`} className="flex gap-1">
+                      {(['conforme', 'nao_conforme'] as const).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          role="radio"
+                          aria-checked={it.result === r}
+                          onClick={() => onChange(items.map((x, j) => (j === idx ? { ...x, result: r } : x)))}
+                          className={`whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium ${
+                            it.result === r
+                              ? r === 'conforme' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-red-600 bg-red-600 text-white'
+                              : 'border-slate-300 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {r === 'conforme' ? 'Conforme' : 'Não conforme'}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className={it.result === 'nao_conforme' ? 'font-medium text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'}>
+                      {it.result === 'nao_conforme' ? 'Não conforme' : it.result === 'conforme' ? 'Conforme' : '—'}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -150,7 +234,14 @@ function ChecklistForm({ value, onChange, companyId }: { value: TicketChecklist;
         <textarea id="t-report" rows={3} value={value.customerReport} onChange={(e) => set({ customerReport: e.target.value })} className="erp-input" />
       </Field>
       <div className="sm:col-span-2 lg:col-span-3">
+        <EntryPhotos value={value.entryPhotos} onChange={(entryPhotos) => set({ entryPhotos })} />
+      </div>
+      <div className="sm:col-span-2 lg:col-span-3">
+        <p className="erp-label">Fotos das avarias{value.damages.trim() ? ' *' : ''}</p>
         <QuotePhotos photos={value.photos} editable onChange={(photos) => set({ photos })} />
+      </div>
+      <div className="sm:col-span-2 lg:col-span-3">
+        <InspectionTable items={value.inspection} onChange={(inspection) => set({ inspection })} />
       </div>
     </div>
   );
@@ -360,9 +451,18 @@ export function TicketPage() {
                 <dd className="whitespace-pre-line text-slate-900 dark:text-white">{v}</dd>
               </div>
             ))}
+            <div className="sm:col-span-2 lg:col-span-3">
+              <EntryPhotos value={t.entryPhotos} />
+            </div>
             {t.photos.length > 0 && (
               <div className="sm:col-span-2 lg:col-span-3">
+                <p className="erp-label">Fotos das avarias</p>
                 <QuotePhotos photos={t.photos} editable={false} onChange={() => undefined} />
+              </div>
+            )}
+            {t.inspection.length > 0 && (
+              <div className="sm:col-span-2 lg:col-span-3">
+                <InspectionTable items={t.inspection} />
               </div>
             )}
           </dl>

@@ -2,7 +2,7 @@ import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { db, must, type Row } from '@/lib/db';
 import { uploadPhoto } from '@/lib/storageImage';
 import { isValidPlate, normalizePlate } from '@/modules/fleet/services/fleetService';
-import type { Quotation, TestItem, Ticket, TicketChecklist } from '@/modules/tickets/types';
+import { checklistProblems, type Quotation, type TestItem, type Ticket, type TicketChecklist } from '@/modules/tickets/types';
 
 /**
  * Atendimento: liga checklist, orçamento, cotação, compras, OS, teste, financeiro e nota (migração 0020).
@@ -49,6 +49,8 @@ function toTicket(r: Row, purchases: Ticket['purchases']): Ticket {
     damages: r.damages,
     customerReport: r.customer_report,
     photos: r.photo_paths ?? [],
+    entryPhotos: r.entry_photos ?? {},
+    inspection: r.inspection ?? [],
     receivedByName: r.received_by_name,
     receivedAt: r.received_at,
     technicianName: r.technician_name,
@@ -108,6 +110,8 @@ function checkChecklist(c: TicketChecklist) {
   if (!isValidPlate(c.vehiclePlate)) throw new Error('Placa inválida. Use ABC1234 ou ABC1D23.');
   if (!(c.odometer >= 0)) throw new Error('Informe a quilometragem de entrada.');
   if (c.customerReport.trim().length < 3) throw new Error('Registre o relato do cliente.');
+  const problems = checklistProblems(c);
+  if (problems.length) throw new Error(problems.join(' '));
 }
 
 const checklistRow = async (companyId: string, c: TicketChecklist) => ({
@@ -125,6 +129,10 @@ const checklistRow = async (companyId: string, c: TicketChecklist) => ({
   damages: c.damages.trim(),
   customer_report: c.customerReport.trim(),
   photo_paths: await Promise.all(c.photos.map((p) => uploadPhoto(p, `${companyId}/tickets`))),
+  entry_photos: Object.fromEntries(
+    await Promise.all(Object.entries(c.entryPhotos).filter(([, v]) => v).map(async ([k, v]) => [k, await uploadPhoto(v!, `${companyId}/tickets`)])),
+  ),
+  inspection: c.inspection,
 });
 
 const rpc = (fn: string, args: Record<string, unknown>) => must(db.rpc(fn, args));
