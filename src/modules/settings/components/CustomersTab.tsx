@@ -48,9 +48,25 @@ type CnpjData = {
 
 // dados públicos da Receita via BrasilAPI (gratuita, sem chave)
 async function fetchCnpj(cnpj: string): Promise<CnpjData> {
-  const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
-  if (!res.ok) throw new Error(res.status === 404 ? 'CNPJ não encontrado na Receita.' : 'Consulta de CNPJ indisponível agora.');
-  return res.json();
+  try {
+    const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
+    if (res.ok) return await res.json();
+    if (res.status === 404) throw new Error('CNPJ não encontrado na Receita.');
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('CNPJ não')) throw err;
+    // BrasilAPI cai/limita com frequência (vira "Failed to fetch" sem CORS): tenta a CNPJá
+  }
+  const res = await fetch(`https://open.cnpja.com/office/${cnpj}`).catch(() => null);
+  if (!res?.ok) throw new Error(res?.status === 404 ? 'CNPJ não encontrado na Receita.' : 'Consulta de CNPJ indisponível agora. Preencha manualmente.');
+  const d = await res.json();
+  const phone = d.phones?.[0];
+  return {
+    razao_social: d.company?.name ?? '',
+    nome_fantasia: d.alias ?? null,
+    email: d.emails?.[0]?.address ?? null,
+    ddd_telefone_1: phone ? `${phone.area}${phone.number}` : null,
+    descricao_situacao_cadastral: String(d.status?.text ?? '').toUpperCase(),
+  };
 }
 
 export function CustomersTab() {
