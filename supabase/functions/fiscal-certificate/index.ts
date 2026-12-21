@@ -72,7 +72,10 @@ Deno.serve(async (req) => {
       return json({ error: 'Servidor sem a chave FISCAL_CERT_KEY configurada (32 bytes em base64).' }, 500);
     }
 
-    const callerClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
+    const callerClient = createClient(supabaseUrl, anonKey, {
+      db: { schema: 'safetruck' },
+      global: { headers: { Authorization: authHeader } },
+    });
     const { data: { user: caller } } = await callerClient.auth.getUser();
     if (!caller) return json({ error: 'Sessão inválida.' }, 401);
 
@@ -100,7 +103,7 @@ Deno.serve(async (req) => {
       return json({ error: `Este certificado venceu em ${info.validUntil.toLocaleDateString('pt-BR')}.` }, 400);
     }
 
-    const admin = createClient(supabaseUrl, serviceRoleKey);
+    const admin = createClient(supabaseUrl, serviceRoleKey, { db: { schema: 'safetruck' } });
     const { data: company } = await admin.from('companies').select('cnpj').eq('id', payload.companyId).maybeSingle();
     if (!company) return json({ error: 'Empresa não encontrada.' }, 404);
     if (info.cnpj && info.cnpj !== digits(company.cnpj)) {

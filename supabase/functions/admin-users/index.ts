@@ -40,6 +40,7 @@ Deno.serve(async (req) => {
 
     // Cliente autenticado como chamador para validar identidade e permissão RBAC
     const callerClient = createClient(supabaseUrl, anonKey, {
+      db: { schema: 'safetruck' },
       global: { headers: { Authorization: authHeader } },
     });
 
@@ -77,7 +78,7 @@ Deno.serve(async (req) => {
     }
 
     // Cliente administrativo (somente servidor)
-    const adminClient = createClient(supabaseUrl, serviceRoleKey);
+    const adminClient = createClient(supabaseUrl, serviceRoleKey, { db: { schema: 'safetruck' } });
 
     const email = payload.email.trim().toLowerCase();
     // Usuário novo: senha inicial e troca obrigatória no 1º acesso. Já existente (outra empresa): só vincula.

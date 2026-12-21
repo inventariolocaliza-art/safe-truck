@@ -15,6 +15,8 @@ export const supabase = createClient<Database>(
   supabaseUrl || 'https://placeholder.supabase.co',
   supabaseAnonKey || 'placeholder-anon-key',
   {
+    // o banco é dividido com outro sistema (que usa public): o Safe Truck mora no schema safetruck
+    db: { schema: 'safetruck' as 'public' },
     auth: {
       persistSession: true,
       autoRefreshToken: true,
