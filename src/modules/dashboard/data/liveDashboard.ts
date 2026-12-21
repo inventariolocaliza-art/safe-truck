@@ -64,7 +64,7 @@ export async function getLiveDashboardData(companyId: string): Promise<Dashboard
   const decided = quotes.filter((q) => q.decidedAt && q.decidedAt.slice(0, 10) >= ago90);
   const bought = purchases.filter((p) => p.status !== 'draft' && p.status !== 'cancelled');
   const boughtIn = (m: string) => bought.filter((p) => month(p.approvedAt ?? p.createdAt) === m);
-  const openOrders = orders.filter((o) => o.status === 'open');
+  const openOrders = orders.filter((o) => o.status === 'open' || o.status === 'in_progress');
   const active = products.filter((p) => p.isActive);
   const monthExpenses = expenses.filter((e) => e.status !== 'rejected' && month(e.date) === thisMonth);
   const pendingExpenses = expenses.filter((e) => e.status === 'pending');

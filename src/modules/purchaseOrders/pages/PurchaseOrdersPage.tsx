@@ -13,9 +13,10 @@ import { PO_STATUS_LABEL, type PurchaseOrderStatus } from '@/modules/purchaseOrd
 import { formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 
 export function PurchaseOrderStatusBadge({ status }: { status: PurchaseOrderStatus }) {
-  const Icon = status === 'open' ? CheckCircle2 : Ban;
+  const Icon = status === 'cancelled' ? Ban : CheckCircle2;
+  const variant = ({ open: 'info', in_progress: 'warning', finished: 'success', cancelled: 'neutral' } as const)[status];
   return (
-    <Badge variant={status === 'open' ? 'info' : 'neutral'}>
+    <Badge variant={variant}>
       <Icon className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
       {PO_STATUS_LABEL[status]}
     </Badge>

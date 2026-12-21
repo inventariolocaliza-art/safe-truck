@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, FileText, Loader2 } from 'lucide-react';
+import { ArrowLeft, Ban, CheckCircle2, FileText, Loader2, Play, Plus, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/contexts/CompanyContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -11,6 +11,9 @@ import { QuoteHistory } from '@/modules/quotes/components/QuoteSidePanel';
 import { KIND_LABEL } from '@/modules/quotes/types';
 import { purchaseOrdersService } from '@/modules/purchaseOrders/services/purchaseOrdersService';
 import { PurchaseOrderStatusBadge } from '@/modules/purchaseOrders/pages/PurchaseOrdersPage';
+import { approvedAdditionals, canFinish, finalTotal, pendingAdditionals } from '@/modules/purchaseOrders/osMath';
+import { parseDecimal } from '@/modules/quotes/components/NumInput';
+import type { PurchaseOrder } from '@/modules/purchaseOrders/types';
 import { formatCurrencyBRL } from '@/utils/formatters';
 
 const qty = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -24,6 +27,11 @@ export function PurchaseOrderPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [finishOpen, setFinishOpen] = useState(false);
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const [extra, setExtra] = useState({ description: '', justification: '', amount: '' });
+  const userName = profile?.full_name || user?.email || 'Usuário';
 
   const { data: order, isLoading, isError } = useQuery({
     queryKey: ['purchase-order', companyId, id],
@@ -45,6 +53,18 @@ export function PurchaseOrderPage() {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao cancelar.'),
   });
 
+  // Todas as ações do ciclo da OS gravam e atualizam a tela do mesmo jeito.
+  const act = useMutation({
+    mutationFn: (run: () => Promise<PurchaseOrder>) => run(),
+    onSuccess: (saved) => {
+      qc.setQueryData(['purchase-order', companyId, id], saved);
+      void qc.invalidateQueries({ queryKey: ['purchase-orders', companyId] });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao salvar.'),
+  });
+  const run = (fn: () => Promise<PurchaseOrder>, done?: () => void, msg?: string) =>
+    act.mutate(fn, { onSuccess: () => { done?.(); if (msg) toast.success(msg); } });
+
   if (isError) {
     return (
       <EmptyState
@@ -61,6 +81,14 @@ export function PurchaseOrderPage() {
       </div>
     );
   }
+
+  const canUpdate = hasPermission('purchase_orders', 'update');
+  const canApprove = hasPermission('purchase_orders', 'approve');
+  const pending = pendingAdditionals(order);
+  const notes = order.notes ?? [];
+  const additionals = order.additionals ?? [];
+  const running = order.status === 'in_progress';
+  const svc = purchaseOrdersService;
 
   const info: [string, string][] = [
     ['Empresa', order.companyName],
@@ -91,7 +119,25 @@ export function PurchaseOrderPage() {
             <FileText className="h-4 w-4" />
             Orçamento {order.quoteNumber}
           </Link>
-          {order.status === 'open' && hasPermission('purchase_orders', 'delete') && (
+          {order.status === 'open' && canUpdate && (
+            <button type="button" disabled={act.isPending} onClick={() => run(() => svc.startExecution(companyId, order.id, userName), undefined, 'Serviço em execução.')} className="erp-btn-primary">
+              <Play className="h-4 w-4" />
+              Iniciar execução
+            </button>
+          )}
+          {running && canUpdate && (
+            <button
+              type="button"
+              disabled={act.isPending || !canFinish(order)}
+              title={pending.length ? 'Há adicionais aguardando a 2ª aprovação' : undefined}
+              onClick={() => setFinishOpen(true)}
+              className="erp-btn-primary bg-emerald-600 hover:bg-emerald-700"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              Finalizar serviço
+            </button>
+          )}
+          {(order.status === 'open' || running) && hasPermission('purchase_orders', 'delete') && (
             <button type="button" onClick={() => setCancelOpen(true)} className="erp-btn-secondary text-red-700 dark:text-red-400">
               <Ban className="h-4 w-4" />
               Cancelar pedido
@@ -103,6 +149,18 @@ export function PurchaseOrderPage() {
       {order.status === 'cancelled' && (
         <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
           Pedido cancelado. Motivo: “{order.cancelReason}” O orçamento {order.quoteNumber} pode gerar um novo pedido.
+        </div>
+      )}
+
+      {pending.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+          {pending.length === 1 ? '1 adicional aguarda' : `${pending.length} adicionais aguardam`} a 2ª aprovação. O serviço só pode ser finalizado depois da decisão.
+        </div>
+      )}
+      {order.status === 'finished' && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+          Concluído em {dateTime(order.finishedAt!)} por {order.finishedBy}. Total final {formatCurrencyBRL(finalTotal(order))}.
+          <p className="mt-1 whitespace-pre-line">{order.finalNotes}</p>
         </div>
       )}
 
@@ -130,9 +188,21 @@ export function PurchaseOrderPage() {
             <span>− {formatCurrencyBRL(order.discounts)}</span>
           </div>
           <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-semibold text-slate-900 dark:border-slate-800 dark:text-white">
-            <span>Total do pedido</span>
+            <span>Total aprovado</span>
             <span>{formatCurrencyBRL(order.total)}</span>
           </div>
+          {additionals.length > 0 && (
+            <>
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                <span>Adicionais aprovados</span>
+                <span>+ {formatCurrencyBRL(approvedAdditionals(order))}</span>
+              </div>
+              <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-semibold text-slate-900 dark:border-slate-800 dark:text-white">
+                <span>Total final</span>
+                <span>{formatCurrencyBRL(finalTotal(order))}</span>
+              </div>
+            </>
+          )}
         </section>
       </div>
 
@@ -169,6 +239,110 @@ export function PurchaseOrderPage() {
         </div>
       </section>
 
+      {order.status !== 'open' && order.status !== 'cancelled' || notes.length > 0 || additionals.length > 0 ? (
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          <section className="erp-card p-5">
+            <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">Execução — apontamentos</h2>
+            {notes.length === 0 && <p className="text-sm text-slate-500">Nenhum apontamento.</p>}
+            <ul className="space-y-3">
+              {notes.map((n) => (
+                <li key={n.id} className="text-sm">
+                  <p className="whitespace-pre-line text-slate-900 dark:text-white">{n.text}</p>
+                  <p className="text-xs text-slate-500">{dateTime(n.at)} · {n.userName}</p>
+                </li>
+              ))}
+            </ul>
+            {running && canUpdate && (
+              <form
+                className="mt-4 space-y-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  run(() => svc.addNote(companyId, order.id, note, userName), () => setNote(''));
+                }}
+              >
+                <label className="erp-label" htmlFor="os-note">Novo apontamento</label>
+                <textarea id="os-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Andamento, materiais utilizados, necessidades…" className="erp-input" />
+                <button type="submit" disabled={act.isPending || !note.trim()} className="erp-btn-secondary">
+                  <Plus className="h-4 w-4" />
+                  Registrar
+                </button>
+              </form>
+            )}
+          </section>
+
+          <section className="erp-card p-5">
+            <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">Adicionais — 2ª aprovação</h2>
+            {additionals.length === 0 && <p className="text-sm text-slate-500">Nenhum adicional.</p>}
+            <ul className="space-y-3">
+              {additionals.map((a) => (
+                <li key={a.id} className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-medium text-slate-900 dark:text-white">{a.description}</p>
+                    <span className="tabular-nums font-medium">{formatCurrencyBRL(a.amount)}</span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300">{a.justification}</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Pedido por {a.requestedBy} em {dateTime(a.requestedAt)} ·{' '}
+                    {a.status === 'pending' ? (
+                      <span className="text-amber-600 dark:text-amber-400">Aguardando aprovação</span>
+                    ) : (
+                      <span className={a.status === 'approved' ? 'text-emerald-600' : 'text-red-600'}>
+                        {a.status === 'approved' ? 'Aprovado' : 'Reprovado'} por {a.decidedBy}
+                        {a.decisionNote ? ` — ${a.decisionNote}` : ''}
+                      </span>
+                    )}
+                  </p>
+                  {a.status === 'pending' && canApprove && (
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" disabled={act.isPending} onClick={() => run(() => svc.decideAdditional(companyId, order.id, a.id, true, '', userName), undefined, 'Adicional aprovado.')} className="erp-btn-primary">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Aprovar
+                      </button>
+                      <button type="button" disabled={act.isPending} onClick={() => setRejecting(a.id)} className="erp-btn-secondary text-red-700 dark:text-red-400">
+                        <XCircle className="h-4 w-4" />
+                        Reprovar
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {running && canUpdate && (
+              <form
+                className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  run(
+                    () => svc.requestAdditional(companyId, order.id, { ...extra, amount: parseDecimal(extra.amount) }, userName),
+                    () => setExtra({ description: '', justification: '', amount: '' }),
+                    'Adicional enviado para a 2ª aprovação.',
+                  );
+                }}
+              >
+                <div className="sm:col-span-2">
+                  <label className="erp-label" htmlFor="os-add-desc">Adicional</label>
+                  <input id="os-add-desc" value={extra.description} onChange={(e) => setExtra({ ...extra, description: e.target.value })} placeholder="Material ou serviço extra" className="erp-input" />
+                </div>
+                <div>
+                  <label className="erp-label" htmlFor="os-add-amount">Valor (R$)</label>
+                  <input id="os-add-amount" inputMode="decimal" value={extra.amount} onChange={(e) => setExtra({ ...extra, amount: e.target.value })} placeholder="0,00" className="erp-input" />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="erp-label" htmlFor="os-add-just">Justificativa</label>
+                  <input id="os-add-just" value={extra.justification} onChange={(e) => setExtra({ ...extra, justification: e.target.value })} className="erp-input" />
+                </div>
+                <div>
+                  <button type="submit" disabled={act.isPending} className="erp-btn-secondary">
+                    <Plus className="h-4 w-4" />
+                    Enviar para aprovação
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
+      ) : null}
+
       <div className="max-w-3xl">
         <QuoteHistory history={order.history} />
       </div>
@@ -184,6 +358,29 @@ export function PurchaseOrderPage() {
         pending={cancel.isPending}
         onClose={() => setCancelOpen(false)}
         onConfirm={(reason) => cancel.mutate(reason)}
+      />
+      <ActionModal
+        open={finishOpen}
+        title={`Finalizar ${order.number}`}
+        description={`Confira os serviços realizados e os valores. Total final: ${formatCurrencyBRL(finalTotal(order))}. A OS será encerrada.`}
+        confirmLabel="Finalizar serviço"
+        noteLabel="Nota fiscal e conferência final"
+        requireNote
+        pending={act.isPending}
+        onClose={() => setFinishOpen(false)}
+        onConfirm={(text) => run(() => svc.finish(companyId, order.id, text, userName), () => setFinishOpen(false), 'Serviço concluído.')}
+      />
+      <ActionModal
+        open={rejecting !== null}
+        title="Reprovar adicional"
+        description="O adicional não entra no total da OS."
+        confirmLabel="Reprovar"
+        noteLabel="Motivo da reprovação"
+        requireNote
+        danger
+        pending={act.isPending}
+        onClose={() => setRejecting(null)}
+        onConfirm={(reason) => run(() => svc.decideAdditional(companyId, order.id, rejecting!, false, reason, userName), () => setRejecting(null), 'Adicional reprovado.')}
       />
     </div>
   );
