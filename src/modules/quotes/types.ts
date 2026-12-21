@@ -126,15 +126,12 @@ export const STATUS_LABEL: Record<QuoteStatus, string> = {
 
 /** Transições permitidas (a migração 0003 aplica a mesma regra no banco). */
 export const STATUS_TRANSITIONS: Record<QuoteStatus, QuoteStatus[]> = {
-  draft: ['sent', 'cancelled'],
+  // Aprovar direto é permitido: muitos orçamentos já chegam aprovados (ex.: pedido de compra do cliente).
+  draft: ['sent', 'approved', 'cancelled'],
   sent: ['approved', 'rejected', 'draft', 'cancelled'],
   rejected: ['draft'],
   approved: [],
   cancelled: [],
 };
-
-/** Com pedido de compra do cliente (ex.: Localiza), o rascunho pode ser aprovado direto, sem enviar ao cliente. */
-export const canTransition = (from: QuoteStatus, to: QuoteStatus, clientOrder?: string) =>
-  STATUS_TRANSITIONS[from].includes(to) || (from === 'draft' && to === 'approved' && !!clientOrder?.trim());
 
 export const KIND_LABEL: Record<ItemKind, string> = { product: 'Produto', service: 'Serviço' };

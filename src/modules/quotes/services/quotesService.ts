@@ -9,7 +9,7 @@ import type { CustomerRow } from '@/modules/settings/services/settingsService';
 import { CONSENT_TEXT, isLinkExpired, linkExpiresAt, maskCpf, onlyDigits, validateClientResponse, type ClientResponseInput } from '@/modules/quotes/approval';
 import {
   STATUS_LABEL,
-  canTransition,
+  STATUS_TRANSITIONS,
   type CatalogItem,
   type Quote,
   type QuoteCustomer,
@@ -164,8 +164,8 @@ function statusSummary(from: QuoteStatus, to: QuoteStatus) {
   return `Status: ${STATUS_LABEL[from]} → ${STATUS_LABEL[to]}`;
 }
 
-function checkTransition(from: QuoteStatus, to: QuoteStatus, note?: string, clientOrder?: string) {
-  if (!canTransition(from, to, clientOrder)) {
+function checkTransition(from: QuoteStatus, to: QuoteStatus, note?: string) {
+  if (!STATUS_TRANSITIONS[from].includes(to)) {
     throw new Error(`Não é possível passar de "${STATUS_LABEL[from]}" para "${STATUS_LABEL[to]}".`);
   }
   if (to === 'rejected' && !note?.trim()) throw new Error('Informe o motivo da reprovação.');
@@ -234,7 +234,7 @@ const localQuotes = {
     const store = load(companyId);
     const quote = store.quotes.find((q) => q.id === id);
     if (!quote) throw new Error('Orçamento não encontrado.');
-    checkTransition(quote.status, to, note, quote.clientOrder);
+    checkTransition(quote.status, to, note);
 
     const from = quote.status;
     const now = nowIso();
@@ -584,7 +584,7 @@ const dbQuotes: typeof localQuotes = {
 
   async changeStatus(companyId, id, to, _userName, note) {
     const quote = await dbQuotes.getQuote(companyId, id);
-    checkTransition(quote.status, to, note, quote.clientOrder);
+    checkTransition(quote.status, to, note);
     // Datas de envio/decisão e o link de aprovação são acertados pelo trigger quotes_guard_update.
     const patch: Row = { status: to };
     if (to === 'rejected') patch.rejection_reason = note!.trim();

@@ -16,7 +16,7 @@ import { QuotePrint } from '@/modules/quotes/components/QuotePrint';
 import { QuotePhotos } from '@/modules/quotes/components/QuotePhotos';
 import { QUOTE_SETTINGS, addDays, quotesService } from '@/modules/quotes/services/quotesService';
 import { quoteTotals } from '@/modules/quotes/quoteMath';
-import { canTransition, type Quote, type QuoteCustomer, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
+import { STATUS_TRANSITIONS, type Quote, type QuoteCustomer, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
 import { formatCpfCnpj, formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 import { purchaseOrdersService } from '@/modules/purchaseOrders/services/purchaseOrdersService';
 import { formatPlate, isValidPlate } from '@/modules/fleet/services/fleetService';
@@ -113,7 +113,7 @@ export function QuoteEditorPage() {
   const status: QuoteStatus = quote?.status ?? 'draft';
   const editable = status === 'draft' && hasPermission('quotes', isNew ? 'create' : 'update');
   const dirty = Boolean(draft) && (isNew ? true : quote ? JSON.stringify(toDraft(quote)) !== JSON.stringify(draft) : false);
-  const can = (to: QuoteStatus) => !isNew && canTransition(status, to, quote?.clientOrder);
+  const can = (to: QuoteStatus) => !isNew && STATUS_TRANSITIONS[status].includes(to);
 
   // Aviso ao fechar a aba com alterações não salvas.
   useEffect(() => {
@@ -290,7 +290,7 @@ export function QuoteEditorPage() {
           {status === 'draft' && can('approved') && hasPermission('quotes', 'approve') && (
             <button type="button" onClick={() => setDialog('approve')} disabled={busy || dirty} title={dirty ? 'Salve as alterações antes de aprovar.' : undefined} className="erp-btn-primary bg-emerald-600 hover:bg-emerald-700">
               <CheckCircle2 className="h-4 w-4" />
-              Aprovado pelo pedido
+              Já aprovado
             </button>
           )}
           {editable && !isNew && (
@@ -505,7 +505,7 @@ export function QuoteEditorPage() {
         pending={transition.isPending}
         onClose={() => setDialog(null)}
         onConfirm={(note) =>
-          transition.mutate({ to: 'approved', note: note?.trim() || (status === 'draft' ? `Aprovado pelo pedido de compra ${quote?.clientOrder ?? ''}` : note) })
+          transition.mutate({ to: 'approved', note: note?.trim() || (status === 'draft' ? (quote?.clientOrder ? `Aprovado pelo pedido de compra ${quote.clientOrder}` : 'Aprovado sem envio ao cliente') : note) })
         }
       />
       <ActionModal

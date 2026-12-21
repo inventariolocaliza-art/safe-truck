@@ -1,7 +1,6 @@
 /* Teste da leitura do pedido Localiza. Rodar: node src/modules/quotes/localizaOrder.check.ts */
 import assert from 'node:assert/strict';
 import { parseLocalizaOrder } from './localizaOrder.ts';
-import { canTransition } from './types.ts';
 
 // Linhas como o pdf.js extrai do pedido 4510832308 (resumido a 1 serviço e 2 materiais).
 const rows = [
@@ -45,10 +44,5 @@ assert.deepEqual(o.items.map((i) => [i.code, i.kind, i.ncm, i.unit, i.quantity, 
 assert.throws(() => parseLocalizaOrder(rows.map((r) => (r[0] === 'Total Geral do Fornecimento:' ? [r[0], 'R$9,99'] : r))), /não bate/);
 // PDF de outra empresa.
 assert.throws(() => parseLocalizaOrder([['Outra empresa'], ['Pedido de Compra']]), /não parece/);
-
-// Com pedido do cliente, o rascunho pode ser aprovado direto; sem pedido, precisa enviar antes.
-assert.equal(canTransition('draft', 'approved', '4510832308'), true);
-assert.equal(canTransition('draft', 'approved', ''), false);
-assert.equal(canTransition('draft', 'rejected', '4510832308'), false);
 
 console.log('localizaOrder ok');
