@@ -8,13 +8,24 @@
     <title>Eleva Truck — ERP Integrado</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fonte sem bloquear o primeiro desenho (em rede móvel lenta a tela ficava preta esperando). -->
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
-    <div id="root"></div>
+    <!-- Tela de carregamento: aparece na hora e o React substitui ao montar. -->
+    <div id="root">
+      <div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0b4375;color:#fff;font-family:system-ui,sans-serif">
+        <img src="/favicon.svg" alt="" width="72" height="72" />
+        <div style="width:28px;height:28px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:boot-spin .8s linear infinite"></div>
+        <span style="font-size:14px;opacity:.85">Carregando…</span>
+      </div>
+      <style>@keyframes boot-spin{to{transform:rotate(360deg)}}</style>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
