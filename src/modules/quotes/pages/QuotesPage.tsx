@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CloudUpload, Loader2, Plus, Search } from 'lucide-react';
 import { useCompany } from '@/contexts/CompanyContext';
+import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { CatalogTab, MarginText } from '@/modules/quotes/components/CatalogTab';
 import { QuoteStatusBadge, isExpired } from '@/modules/quotes/components/QuoteStatusBadge';
@@ -45,14 +46,12 @@ export function QuotesPage() {
 
   // Orçamentos feitos antes de o app gravar no banco ficaram só neste aparelho.
   const qc = useQueryClient();
-  const [localCount, setLocalCount] = useState(() => (companyId ? quotesService.localCount(companyId) : 0));
   const upload = useMutation({
     mutationFn: () => quotesService.importLocal(companyId),
-    onSettled: () => {
-      setLocalCount(quotesService.localCount(companyId));
-      void qc.invalidateQueries({ queryKey: ['quotes', companyId] });
-    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['quotes', companyId] }),
   });
+  // Lido a cada render: a empresa ativa carrega depois da primeira renderização.
+  const localCount = companyId && !DEMO_ENABLED ? quotesService.localCount(companyId) : 0;
 
   return (
     <div className="space-y-5">
