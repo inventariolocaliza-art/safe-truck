@@ -2,6 +2,12 @@
 -- Gerado a partir de supabase/migrations/*.sql trocando public. por safetruck. (não editar à mão).
 -- Rodar: npx supabase db query --remote=<ref> -f supabase/setup_safetruck_schema.sql
 BEGIN;
+-- roda uma vez só, num banco sem o Safe Truck
+DO $$ BEGIN
+  IF to_regclass('safetruck.companies') IS NOT NULL THEN
+    RAISE EXCEPTION 'O Safe Truck já está instalado neste banco (schema safetruck). Não precisa rodar este arquivo de novo.';
+  END IF;
+END $$;
 CREATE SCHEMA IF NOT EXISTS safetruck;
 -- nomes sem schema nas migrações caem no safetruck, nunca nas tabelas do outro sistema
 SET LOCAL search_path = safetruck, public, extensions;
