@@ -275,9 +275,12 @@ function buildTopMenu(visible: NavItem[]): DropdownNavItem[] {
     {
       id: 2,
       label: 'Operações',
-      subMenus: [section('Comercial', ['/orcamentos']), section('Suprimentos', ['/compras', '/estoque'])],
+      subMenus: [
+        section('Comercial', ['/orcamentos']),
+        section('Serviços', ['/pedidos-compra']),
+        section('Suprimentos', ['/compras', '/estoque']),
+      ],
     },
-    { id: 6, label: 'OS', to: '/pedidos-compra' },
     {
       id: 3,
       label: 'Financeiro',
