@@ -109,6 +109,12 @@ export const purchaseOrdersService = {
     return order;
   },
 
+  async deleteOrder(companyId: string, id: string) {
+    const store = load(companyId);
+    store.orders = store.orders.filter((o) => o.id !== id);
+    persist(companyId, store);
+  },
+
   async cancelOrder(companyId: string, id: string, reason: string, userName: string) {
     if (reason.trim().length < 3) throw new Error('Informe o motivo do cancelamento.');
     const store = load(companyId);

@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { Ban, CheckCircle2, Loader2, Search } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Ban, CheckCircle2, Loader2, Search, Trash2 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+import { canHardDelete } from '@/lib/hardDelete';
 import { useCompany } from '@/contexts/CompanyContext';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -24,6 +27,16 @@ export function PurchaseOrdersPage() {
   const companyId = activeCompany?.id ?? '';
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { user } = useAuth();
+  const canDelete = canHardDelete(user?.email);
+  const remove = useMutation({
+    mutationFn: (id: string) => purchaseOrdersService.deleteOrder(companyId, id),
+    onSuccess: () => toast.success('Pedido apagado.'),
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao apagar pedido.'),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['purchase-orders', companyId] }),
+  });
 
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ['purchase-orders', companyId],
@@ -78,6 +91,7 @@ export function PurchaseOrdersPage() {
                   <th className="px-4 py-3">Responsável</th>
                   <th className="px-4 py-3 text-right">Total</th>
                   <th className="px-4 py-3">Status</th>
+                  {canDelete && <th className="px-4 py-3"><span className="sr-only">Apagar</span></th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 tabular-nums dark:divide-slate-800">
@@ -111,6 +125,23 @@ export function PurchaseOrdersPage() {
                     <td className="px-4 py-3">
                       <PurchaseOrderStatusBadge status={o.status} />
                     </td>
+                    {canDelete && (
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          aria-label={`Apagar ${o.number}`}
+                          title="Apagar"
+                          disabled={remove.isPending}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (window.confirm(`Apagar o pedido ${o.number} de vez? Não dá para desfazer.`)) remove.mutate(o.id);
+                          }}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/40"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

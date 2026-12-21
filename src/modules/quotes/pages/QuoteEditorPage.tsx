@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Ban, CheckCircle2, ClipboardList, Info, Link2, Loader2, Printer, RotateCcw, Save, Send, Trash2, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { canHardDelete } from '@/lib/hardDelete';
 import { useCompany } from '@/contexts/CompanyContext';
 import { useToast } from '@/contexts/ToastContext';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -148,10 +149,9 @@ export function QuoteEditorPage() {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao atualizar status.'),
   });
 
-  // Exclusão definitiva: só este usuário (o banco confere de novo em delete_quote).
-  const canDelete = user?.email?.toLowerCase() === 'ricardoluz@lynustech.com.br';
+  const canDelete = canHardDelete(user?.email);
   const remove = useMutation({
-    mutationFn: () => quotesService.deleteQuote(companyId, id!),
+    mutationFn: async () => { const po = await purchaseOrdersService.getActiveByQuote(companyId, id!); if (po) throw new Error(`Este orçamento gerou o pedido ${po.number}. Apague o pedido antes.`); return quotesService.deleteQuote(companyId, id!); },
     onSuccess: () => {
       qc.removeQueries({ queryKey: ['quote', companyId, id] });
       void qc.invalidateQueries({ queryKey: ['quotes', companyId] });

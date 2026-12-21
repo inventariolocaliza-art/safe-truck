@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CloudUpload, FileUp, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { canHardDelete } from '@/lib/hardDelete';
+import { purchaseOrdersService } from '@/modules/purchaseOrders/services/purchaseOrdersService';
 import { useToast } from '@/contexts/ToastContext';
 import { useCompany } from '@/contexts/CompanyContext';
 import { DEMO_ENABLED } from '@/lib/demoAuth';
@@ -101,10 +103,9 @@ export function QuotesPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const { user } = useAuth();
-  // Exclusão definitiva: só este usuário (o banco confere de novo em delete_quote).
-  const canDelete = user?.email?.toLowerCase() === 'ricardoluz@lynustech.com.br';
+  const canDelete = canHardDelete(user?.email);
   const remove = useMutation({
-    mutationFn: (id: string) => quotesService.deleteQuote(companyId, id),
+    mutationFn: async (id: string) => { const po = await purchaseOrdersService.getActiveByQuote(companyId, id); if (po) throw new Error(`Este orçamento gerou o pedido ${po.number}. Apague o pedido antes.`); return quotesService.deleteQuote(companyId, id); },
     onSuccess: () => toast.success('Orçamento apagado.'),
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao apagar orçamento.'),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['quotes', companyId] }),
