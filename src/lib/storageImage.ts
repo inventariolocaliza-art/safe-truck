@@ -6,11 +6,17 @@ const BUCKET = 'receipts';
 
 const isInline = (src: string) => /^(data:|blob:|https?:)/.test(src);
 
-/** Envia uma foto (data URL) e devolve o caminho; o que já é caminho do bucket passa direto. */
+/** Envia uma foto (data URL) e devolve o caminho. Caminho do bucket já na pasta passa direto;
+ *  de outra pasta (ex.: foto do checklist indo para o orçamento) é copiado, pois o banco exige a pasta do registro. */
 export async function uploadPhoto(src: string, folder: string): Promise<string> {
-  if (!src.startsWith('data:')) return src;
-  const blob = await (await fetch(src)).blob();
   const path = `${folder}/${crypto.randomUUID()}.jpg`;
+  if (!src.startsWith('data:')) {
+    if (isInline(src) || src.startsWith(`${folder}/`)) return src;
+    const { error } = await supabase.storage.from(BUCKET).copy(src, path);
+    if (error) throw new Error(`Não foi possível copiar a foto: ${error.message}`);
+    return path;
+  }
+  const blob = await (await fetch(src)).blob();
   const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || 'image/jpeg' });
   if (error) throw new Error(`Não foi possível enviar a foto: ${error.message}`);
   return path;
