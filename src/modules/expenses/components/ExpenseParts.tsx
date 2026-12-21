@@ -6,6 +6,7 @@ import { Field, FormActions } from '@/modules/financial/components/FinanceParts'
 import { NumInput } from '@/modules/quotes/components/NumInput';
 import { localToday } from '@/modules/inventory/services/inventoryService';
 import { displayStatus } from '@/modules/expenses/expenseMath';
+import { hasNativeCamera, pickNativePhoto } from '@/lib/nativeCamera';
 import { CATEGORY_LABEL, STATUS_LABEL, type Expense, type ExpenseCategory, type ExpenseDraft } from '@/modules/expenses/types';
 
 const VARIANT = { pending: 'warning', approved: 'info', rejected: 'danger', paid: 'success' } as const;
@@ -61,6 +62,20 @@ function ReceiptInput({ value, onChange }: { value: string | null; onChange: (v:
     }
   };
 
+  const openPicker = async () => {
+    if (!hasNativeCamera()) return inputRef.current?.click();
+    setError(null);
+    setBusy(true);
+    try {
+      const photo = await pickNativePhoto();
+      if (photo) onChange(photo);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível abrir a câmera.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div>
       <input ref={inputRef} id="exp-receipt" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
@@ -79,7 +94,7 @@ function ReceiptInput({ value, onChange }: { value: string | null; onChange: (v:
       ) : (
         <button
           type="button"
-          onClick={() => inputRef.current?.click()}
+          onClick={() => void openPicker()}
           disabled={busy}
           className="flex w-full flex-col items-center gap-1.5 rounded-lg border-2 border-dashed border-slate-300 px-4 py-6 text-sm text-slate-600 hover:border-brand-500 hover:text-brand-700 dark:border-slate-700 dark:text-slate-300"
         >

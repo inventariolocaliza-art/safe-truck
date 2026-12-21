@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Camera, Loader2, X } from 'lucide-react';
 import { compressImage } from '@/modules/expenses/components/ExpenseParts';
+import { hasNativeCamera, pickNativePhoto } from '@/lib/nativeCamera';
 
 // shortcut: fotos ficam no localStorage junto do orçamento (~80 KB cada); mover para o Storage quando orçamentos forem para o banco.
 const MAX_PHOTOS = 8;
@@ -26,6 +27,20 @@ export function QuotePhotos({ photos, editable, onChange }: { photos: string[]; 
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
+  const openPicker = async () => {
+    if (!hasNativeCamera()) return inputRef.current?.click();
+    setError(null);
+    setBusy(true);
+    try {
+      const photo = await pickNativePhoto();
+      if (photo) onChange([...photos, photo]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível abrir a câmera.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -55,7 +70,7 @@ export function QuotePhotos({ photos, editable, onChange }: { photos: string[]; 
         {editable && photos.length < MAX_PHOTOS && (
           <button
             type="button"
-            onClick={() => inputRef.current?.click()}
+            onClick={() => void openPicker()}
             disabled={busy}
             aria-label="Adicionar foto"
             className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 text-slate-500 hover:border-brand-500 hover:text-brand-600 dark:border-slate-700"
