@@ -485,11 +485,13 @@ export function QuoteEditorPage() {
 
       <QuoteItemsTable items={draft.items} catalog={catalog} editable={editable} onChange={(items) => set({ items })} />
 
-      {isNew && editable && (
-        <div className="flex justify-end">
-          <button type="button" onClick={() => save.mutate()} disabled={busy} className="erp-btn-primary">
+      {/* Botão também embaixo dos itens: o do topo some da tela ao rolar até a tabela. */}
+      {editable && (isNew || dirty) && (
+        <div className="sticky bottom-4 z-10 flex items-center justify-end gap-3">
+          {!isNew && <span className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">Alterações não salvas</span>}
+          <button type="button" onClick={() => save.mutate()} disabled={busy} className="erp-btn-primary shadow-lg">
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Criar orçamento
+            {isNew ? 'Criar orçamento' : 'Salvar alterações'}
           </button>
         </div>
       )}
