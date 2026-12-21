@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CloudUpload, FileUp, Loader2, Plus, Search } from 'lucide-react';
+import { AlertTriangle, CloudUpload, FileUp, Loader2, Plus, Search, Trash2 } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import { useCompany } from '@/contexts/CompanyContext';
 import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -97,6 +99,16 @@ export function QuotesPage() {
 
   // Orçamentos feitos antes de o app gravar no banco ficaram só neste aparelho.
   const qc = useQueryClient();
+  const toast = useToast();
+  const { user } = useAuth();
+  // Exclusão definitiva: só este usuário (o banco confere de novo em delete_quote).
+  const canDelete = user?.email?.toLowerCase() === 'ricardoluz@lynusteh.com.br';
+  const remove = useMutation({
+    mutationFn: (id: string) => quotesService.deleteQuote(companyId, id),
+    onSuccess: () => toast.success('Orçamento apagado.'),
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao apagar orçamento.'),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['quotes', companyId] }),
+  });
   const upload = useMutation({
     mutationFn: () => quotesService.importLocal(companyId),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['quotes', companyId] }),
@@ -236,6 +248,7 @@ export function QuotesPage() {
                       <th className="px-4 py-3 text-right">Total</th>
                       <th className="px-4 py-3 text-right">Margem</th>
                       <th className="px-4 py-3">Status</th>
+                      {canDelete && <th className="px-4 py-3"><span className="sr-only">Apagar</span></th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 tabular-nums dark:divide-slate-800">
@@ -279,6 +292,23 @@ export function QuotesPage() {
                         <td className="px-4 py-3">
                           <QuoteStatusBadge quote={quote} />
                         </td>
+                        {canDelete && (
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              type="button"
+                              aria-label={`Apagar ${quote.number}`}
+                              title="Apagar"
+                              disabled={remove.isPending}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (window.confirm(`Apagar o orçamento ${quote.number} de vez? Não dá para desfazer.`)) remove.mutate(quote.id);
+                              }}
+                              className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/40"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
