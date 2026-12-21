@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone Eleva Truck (camada da frente do ícone adaptável). Arte de origem: android-app/icon/icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- anel -->
+    <path android:pathData="M23,54 a31,31 0 1,0 62,0 a31,31 0 1,0 -62,0"
+        android:strokeColor="#FFFFFF" android:strokeWidth="2.5" />
+    <!-- lança do guindaste -->
+    <path android:pathData="M47,63 L74,36" android:strokeColor="#E86A1A" android:strokeWidth="7" />
+    <path android:pathData="M60,50 L64,46" android:strokeColor="#0B4375" android:strokeWidth="1.6" />
+    <path android:pathData="M44,60 h7 v6 h-7 z" android:fillColor="#E86A1A" />
+    <!-- cabo e gancho -->
+    <path android:pathData="M76,34 V41" android:strokeColor="#E86A1A" android:strokeWidth="1.8" />
+    <path android:pathData="M76,41 v3 a3,3 0 1,1 -3.5,3"
+        android:strokeColor="#E86A1A" android:strokeWidth="2" android:strokeLineCap="round" />
+    <!-- caminhão -->
+    <path android:pathData="M28,66 H58 V72 H28 Z"
+        android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineJoin="round" />
+    <path android:pathData="M58,56 H66 L72,63 V73 H58 Z"
+        android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineJoin="round" />
+    <path android:pathData="M61,59 H65 L68.5,63 H61 Z" android:fillColor="#FFFFFF" />
+    <!-- rodas -->
+    <path android:pathData="M31.4,75 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0"
+        android:fillColor="#0B4375" android:strokeColor="#FFFFFF" android:strokeWidth="2" />
+    <path android:pathData="M41.4,75 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0"
+        android:fillColor="#0B4375" android:strokeColor="#FFFFFF" android:strokeWidth="2" />
+    <path android:pathData="M61.4,75 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0"
+        android:fillColor="#0B4375" android:strokeColor="#FFFFFF" android:strokeWidth="2" />
+</vector>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
+  <!-- Ícone do app Eleva Truck. Mesma geometria de android/app/src/main/res/drawable/ic_launcher_foreground.xml -->
+  <rect width="108" height="108" fill="#0B4375"/>
+  <!-- anel -->
+  <circle cx="54" cy="54" r="31" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+  <!-- lança do guindaste -->
+  <path d="M47 63 L74 36" stroke="#E86A1A" stroke-width="7" stroke-linecap="butt"/>
+  <path d="M60 50 L64 46" stroke="#0B4375" stroke-width="1.6"/>
+  <path d="M44 60 h7 v6 h-7 z" fill="#E86A1A"/>
+  <!-- cabo e gancho -->
+  <path d="M76 34 V41" stroke="#E86A1A" stroke-width="1.8"/>
+  <path d="M76 41 v3 a3 3 0 1 1 -3.5 3" fill="none" stroke="#E86A1A" stroke-width="2" stroke-linecap="round"/>
+  <!-- caminhão -->
+  <path d="M28 66 H58 V72 H28 Z" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M58 56 H66 L72 63 V73 H58 Z" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M61 59 H65 L68.5 63 H61 Z" fill="#FFFFFF"/>
+  <circle cx="35" cy="75" r="3.6" fill="#0B4375" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="45" cy="75" r="3.6" fill="#0B4375" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="65" cy="75" r="3.6" fill="#0B4375" stroke="#FFFFFF" stroke-width="2"/>
+</svg>
