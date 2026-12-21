@@ -102,7 +102,7 @@ export function QuotesPage() {
   const toast = useToast();
   const { user } = useAuth();
   // Exclusão definitiva: só este usuário (o banco confere de novo em delete_quote).
-  const canDelete = user?.email?.toLowerCase() === 'ricardoluz@lynusteh.com.br';
+  const canDelete = user?.email?.toLowerCase() === 'ricardoluz@lynustech.com.br';
   const remove = useMutation({
     mutationFn: (id: string) => quotesService.deleteQuote(companyId, id),
     onSuccess: () => toast.success('Orçamento apagado.'),

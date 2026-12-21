@@ -15,7 +15,7 @@ AS $$
 DECLARE
   v_order text;
 BEGIN
-  IF lower(coalesce(auth.jwt() ->> 'email', '')) <> 'ricardoluz@lynusteh.com.br' THEN
+  IF lower(coalesce(auth.jwt() ->> 'email', '')) <> 'ricardoluz@lynustech.com.br' THEN
     RAISE EXCEPTION 'Sem permissão para apagar orçamentos.';
   END IF;
 

@@ -149,7 +149,7 @@ export function QuoteEditorPage() {
   });
 
   // Exclusão definitiva: só este usuário (o banco confere de novo em delete_quote).
-  const canDelete = user?.email?.toLowerCase() === 'ricardoluz@lynusteh.com.br';
+  const canDelete = user?.email?.toLowerCase() === 'ricardoluz@lynustech.com.br';
   const remove = useMutation({
     mutationFn: () => quotesService.deleteQuote(companyId, id!),
     onSuccess: () => {
