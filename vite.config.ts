@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Endereços /api/ (ex.: ativação do webhook do C6) vão ao servidor, não à tela do app.
+        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],
