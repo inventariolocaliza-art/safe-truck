@@ -89,11 +89,29 @@ function Field({ label, id, children, wide }: { label: string; id: string; child
   );
 }
 
+/** Título de uma etapa do checklist, com progresso (ex.: 3/7) que fica verde quando completo. */
+function StepTitle({ n, title, done, total, hint, action }: { n: number; title: string; done?: number; total?: number; hint?: string; action?: ReactNode }) {
+  const complete = total !== undefined && done === total;
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+        <span className={`flex size-6 items-center justify-center rounded-full text-xs ${complete ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+          {complete ? <Check className="h-3.5 w-3.5" /> : n}
+        </span>
+        {title}
+        {total !== undefined && <span className={`text-xs font-medium tabular-nums ${complete ? 'text-emerald-600' : 'text-slate-500'}`}>{done}/{total}</span>}
+        {hint && <span className="text-xs font-normal text-slate-500">{hint}</span>}
+      </h3>
+      {action}
+    </div>
+  );
+}
+
 /** As 7 fotos obrigatórias da entrada, uma por quadro. Sem onChange, só exibe. */
 function EntryPhotos({ value, onChange }: { value: TicketChecklist['entryPhotos']; onChange?: (v: TicketChecklist['entryPhotos']) => void }) {
   return (
     <div>
-      <p className="erp-label">Fotos obrigatórias{onChange ? ' *' : ''}</p>
+      {!onChange && <p className="erp-label">Fotos obrigatórias</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {ENTRY_PHOTOS.map((p) => (
           <div key={p.key}>
@@ -116,9 +134,11 @@ function InspectionTable({ items, onChange }: { items: InspectionItem[]; onChang
   const nok = items.filter((i) => i.result === 'nao_conforme').length;
   return (
     <div>
-      <p className="erp-label">
-        Inspeção de entrada{onChange ? ' *' : ''} {nok > 0 && <span className="text-red-600">· {nok} não conforme{nok > 1 ? 's' : ''}</span>}
-      </p>
+      {!onChange && (
+        <p className="erp-label">
+          Inspeção de entrada {nok > 0 && <span className="text-red-600">· {nok} não conforme{nok > 1 ? 's' : ''}</span>}
+        </p>
+      )}
       <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-900/60">
@@ -173,38 +193,66 @@ function InspectionTable({ items, onChange }: { items: InspectionItem[]; onChang
 function ChecklistForm({ value, onChange, companyId }: { value: TicketChecklist; onChange: (v: TicketChecklist) => void; companyId: string }) {
   const { data: customers = [] } = useQuery({ queryKey: ['customers', companyId], queryFn: () => settingsService.listCustomers(companyId), enabled: Boolean(companyId) });
   const set = (patch: Partial<TicketChecklist>) => onChange({ ...value, ...patch });
+  const photosDone = ENTRY_PHOTOS.filter((p) => value.entryPhotos[p.key]).length;
+  const answered = value.inspection.filter((i) => i.result).length;
+  const nok = value.inspection.filter((i) => i.result === 'nao_conforme').length;
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <Field label="Cliente cadastrado" id="t-customer">
-        <select
-          id="t-customer"
-          value={value.customerId ?? ''}
-          onChange={(e) => {
-            const c = customers.find((x) => x.id === e.target.value);
-            set(c ? { customerId: c.id, customerName: c.name, customerEmail: c.email ?? '', customerPhone: c.phone ?? '' } : { customerId: null });
-          }}
-          className="erp-input"
-        >
-          <option value="">Não cadastrado</option>
-          {customers.filter((c) => c.is_active || c.id === value.customerId).map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
-      </Field>
-      <Field label="Nome do cliente *" id="t-name">
-        <input id="t-name" value={value.customerName} onChange={(e) => set({ customerName: e.target.value })} className="erp-input" />
-      </Field>
-      <Field label="Telefone" id="t-phone">
-        <input id="t-phone" type="tel" value={value.customerPhone} onChange={(e) => set({ customerPhone: e.target.value })} className="erp-input" />
-      </Field>
-      <div className="sm:col-span-2 lg:col-span-3">
+    <div className="space-y-6">
+      <div>
+        <StepTitle n={1} title="Cliente" done={value.customerName.trim().length >= 2 ? 1 : 0} total={1} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Field label="Cliente cadastrado" id="t-customer">
+            <select
+              id="t-customer"
+              value={value.customerId ?? ''}
+              onChange={(e) => {
+                const c = customers.find((x) => x.id === e.target.value);
+                set(c ? { customerId: c.id, customerName: c.name, customerEmail: c.email ?? '', customerPhone: c.phone ?? '' } : { customerId: null });
+              }}
+              className="erp-input"
+            >
+              <option value="">Não cadastrado</option>
+              {customers.filter((c) => c.is_active || c.id === value.customerId).map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Nome do cliente *" id="t-name">
+            <input id="t-name" value={value.customerName} onChange={(e) => set({ customerName: e.target.value })} className="erp-input" />
+          </Field>
+          <Field label="Telefone" id="t-phone">
+            <input id="t-phone" type="tel" value={value.customerPhone} onChange={(e) => set({ customerPhone: e.target.value })} className="erp-input" />
+          </Field>
+        </div>
+      </div>
+      <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
+        <StepTitle n={2} title="Fotos da entrada" done={photosDone} total={ENTRY_PHOTOS.length} hint="obrigatórias" />
         <EntryPhotos value={value.entryPhotos} onChange={(entryPhotos) => set({ entryPhotos })} />
       </div>
-      <div className="sm:col-span-2 lg:col-span-3">
-        <p className="erp-label">Fotos das avarias{value.damages.trim() ? ' *' : ''}</p>
+      <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
+        <StepTitle n={3} title="Fotos das avarias" hint={value.damages.trim() ? 'obrigatórias' : 'opcional · riscos, amassados, vidros, faróis'} />
         <QuotePhotos photos={value.photos} editable onChange={(photos) => set({ photos })} />
       </div>
-      <div className="sm:col-span-2 lg:col-span-3">
+      <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
+        <StepTitle
+          n={4}
+          title="Inspeção de entrada"
+          done={answered}
+          total={value.inspection.length}
+          hint={nok ? `${nok} não conforme${nok > 1 ? 's' : ''}` : undefined}
+          action={
+            answered < value.inspection.length && (
+              <button
+                type="button"
+                onClick={() => set({ inspection: value.inspection.map((i) => (i.result ? i : { ...i, result: 'conforme' })) })}
+                className="erp-btn-secondary text-xs"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Marcar restantes como conforme
+              </button>
+            )
+          }
+        />
         <InspectionTable items={value.inspection} onChange={(inspection) => set({ inspection })} />
       </div>
     </div>
