@@ -105,7 +105,7 @@ export function QuotesPage() {
   const { user } = useAuth();
   const canDelete = canHardDelete(user?.email);
   const remove = useMutation({
-    mutationFn: async (id: string) => { const po = await purchaseOrdersService.getActiveByQuote(companyId, id); if (po) throw new Error(`Este orçamento gerou o pedido ${po.number}. Apague o pedido antes.`); return quotesService.deleteQuote(companyId, id); },
+    mutationFn: async (id: string) => { const po = await purchaseOrdersService.getActiveByQuote(companyId, id); if (po) throw new Error(`Este orçamento gerou a ${po.number}. Apague a OS antes.`); return quotesService.deleteQuote(companyId, id); },
     onSuccess: () => toast.success('Orçamento apagado.'),
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao apagar orçamento.'),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['quotes', companyId] }),

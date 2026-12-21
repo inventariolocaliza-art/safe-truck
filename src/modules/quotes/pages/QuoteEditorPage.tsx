@@ -151,7 +151,7 @@ export function QuoteEditorPage() {
 
   const canDelete = canHardDelete(user?.email);
   const remove = useMutation({
-    mutationFn: async () => { const po = await purchaseOrdersService.getActiveByQuote(companyId, id!); if (po) throw new Error(`Este orçamento gerou o pedido ${po.number}. Apague o pedido antes.`); return quotesService.deleteQuote(companyId, id!); },
+    mutationFn: async () => { const po = await purchaseOrdersService.getActiveByQuote(companyId, id!); if (po) throw new Error(`Este orçamento gerou a ${po.number}. Apague a OS antes.`); return quotesService.deleteQuote(companyId, id!); },
     onSuccess: () => {
       qc.removeQueries({ queryKey: ['quote', companyId, id] });
       void qc.invalidateQueries({ queryKey: ['quotes', companyId] });
@@ -178,13 +178,13 @@ export function QuoteEditorPage() {
       qc.setQueryData(['quote-order', companyId, id], created);
       void qc.invalidateQueries({ queryKey: ['quote', companyId, id] });
       void qc.invalidateQueries({ queryKey: ['purchase-orders', companyId] });
-      toast.success(`Pedido ${created.number} gerado.`);
+      toast.success(`${created.number} gerada.`);
       navigate(`/pedidos-compra/${created.id}`);
     },
     onError: (err) => {
       setDialog(null);
       void qc.invalidateQueries({ queryKey: ['quote-order', companyId, id] });
-      toast.error(err instanceof Error ? err.message : 'Erro ao gerar pedido.');
+      toast.error(err instanceof Error ? err.message : 'Erro ao gerar OS.');
     },
   });
 
@@ -326,13 +326,13 @@ export function QuoteEditorPage() {
           {status === 'approved' && order && (
             <Link to={`/pedidos-compra/${order.id}`} className="erp-btn-secondary">
               <ClipboardList className="h-4 w-4" />
-              Pedido {order.number}
+              {order.number}
             </Link>
           )}
           {status === 'approved' && !order && !orderLoading && hasPermission('purchase_orders', 'create') && (
             <button type="button" onClick={() => setDialog('order')} className="erp-btn-primary">
               <ClipboardList className="h-4 w-4" />
-              Gerar pedido de compra
+              Gerar OS
             </button>
           )}
           {status === 'sent' && hasPermission('quotes', 'update') && (
@@ -568,9 +568,9 @@ export function QuoteEditorPage() {
       />
       <ActionModal
         open={dialog === 'order'}
-        title="Gerar pedido de compra"
-        description={`Será criado um pedido com número sequencial de ${activeCompany?.trade_name ?? 'empresa'}, vinculado a ${quote?.number ?? 'este orçamento'}, com ${draft.items.length} ${draft.items.length === 1 ? 'item' : 'itens'} e total de ${formatCurrencyBRL(totals.total)}. Cada orçamento gera um único pedido.`}
-        confirmLabel="Gerar pedido"
+        title="Gerar Ordem de Serviço (OS)"
+        description={`Será criada uma OS com número sequencial de ${activeCompany?.trade_name ?? 'empresa'}, vinculado a ${quote?.number ?? 'este orçamento'}, com ${draft.items.length} ${draft.items.length === 1 ? 'item' : 'itens'} e total de ${formatCurrencyBRL(totals.total)}. Cada orçamento gera uma única OS.`}
+        confirmLabel="Gerar OS"
         pending={generateOrder.isPending}
         onClose={() => setDialog(null)}
         onConfirm={() => generateOrder.mutate()}

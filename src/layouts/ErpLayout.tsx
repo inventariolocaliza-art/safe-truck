@@ -39,7 +39,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard, module: 'dashboard', phase: 4, description: 'Visão geral da empresa' },
   { label: 'Orçamentos', to: '/orcamentos', icon: FileText, module: 'quotes', phase: 5, description: 'Propostas e aprovações' },
-  { label: 'Pedidos de Compra', to: '/pedidos-compra', icon: ClipboardList, module: 'purchase_orders', phase: 6, description: 'Gerados de orçamentos aprovados' },
+  { label: 'Ordens de Serviço (OS)', to: '/pedidos-compra', icon: ClipboardList, module: 'purchase_orders', phase: 6, description: 'Geradas de orçamentos aprovados: execução, adicionais e finalização' },
   { label: 'Compras', to: '/compras', icon: ShoppingCart, module: 'purchases', phase: 6, description: 'Entradas e notas de compra' },
   { label: 'Estoque', to: '/estoque', icon: Package, module: 'inventory', phase: 7, description: 'Peças, saldos e movimentações' },
   { label: 'Financeiro', to: '/financeiro', icon: Wallet, module: 'financial', phase: 8, description: 'Contas a pagar e a receber' },
@@ -275,8 +275,9 @@ function buildTopMenu(visible: NavItem[]): DropdownNavItem[] {
     {
       id: 2,
       label: 'Operações',
-      subMenus: [section('Comercial', ['/orcamentos']), section('Suprimentos', ['/pedidos-compra', '/compras', '/estoque'])],
+      subMenus: [section('Comercial', ['/orcamentos']), section('Suprimentos', ['/compras', '/estoque'])],
     },
+    { id: 6, label: 'OS', to: '/pedidos-compra' },
     {
       id: 3,
       label: 'Financeiro',

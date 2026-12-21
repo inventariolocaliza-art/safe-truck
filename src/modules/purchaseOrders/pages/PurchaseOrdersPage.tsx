@@ -34,8 +34,8 @@ export function PurchaseOrdersPage() {
   const canDelete = canHardDelete(user?.email);
   const remove = useMutation({
     mutationFn: (id: string) => purchaseOrdersService.deleteOrder(companyId, id),
-    onSuccess: () => toast.success('Pedido apagado.'),
-    onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao apagar pedido.'),
+    onSuccess: () => toast.success('OS apagada.'),
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao apagar OS.'),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['purchase-orders', companyId] }),
   });
 
@@ -54,14 +54,14 @@ export function PurchaseOrdersPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Pedidos de compra</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Ordens de Serviço (OS)</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Gerados a partir de orçamentos aprovados. Para criar um pedido, abra o orçamento aprovado.
+            Geradas a partir de orçamentos aprovados. Para criar uma OS, abra o orçamento aprovado e use “Gerar OS”.
           </p>
         </div>
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pedido, orçamento ou cliente…" className="erp-input pl-9" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="OS, orçamento ou cliente…" className="erp-input pl-9" />
         </div>
       </div>
 
@@ -71,8 +71,8 @@ export function PurchaseOrdersPage() {
         </div>
       ) : rows.length === 0 ? (
         <EmptyState
-          title={orders.length ? 'Nenhum pedido encontrado' : 'Nenhum pedido gerado ainda'}
-          description="Abra um orçamento aprovado e use “Gerar pedido de compra”."
+          title={orders.length ? 'Nenhuma OS encontrada' : 'Nenhuma OS gerada ainda'}
+          description="Abra um orçamento aprovado e use “Gerar OS”."
           action={
             <Link to="/orcamentos" className="erp-btn-primary">
               Ver orçamentos
@@ -85,7 +85,7 @@ export function PurchaseOrdersPage() {
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
                 <tr>
-                  <th className="px-4 py-3">Pedido</th>
+                  <th className="px-4 py-3">OS</th>
                   <th className="px-4 py-3">Orçamento</th>
                   <th className="px-4 py-3">Cliente</th>
                   <th className="px-4 py-3">Gerado em</th>
@@ -135,7 +135,7 @@ export function PurchaseOrdersPage() {
                           disabled={remove.isPending}
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (window.confirm(`Apagar o pedido ${o.number} de vez? Não dá para desfazer.`)) remove.mutate(o.id);
+                            if (window.confirm(`Apagar a ${o.number} de vez? Não dá para desfazer.`)) remove.mutate(o.id);
                           }}
                           className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/40"
                         >

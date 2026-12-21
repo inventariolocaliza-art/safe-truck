@@ -143,7 +143,7 @@ export function DashboardOverviewPage() {
             }
           />
           <MetricCard
-            label="Pedidos de compra em aberto"
+            label="OS em aberto / em execução"
             value={d.purchaseOrdersOpen.count.toLocaleString('pt-BR')}
             icon={<ClipboardList className="h-4 w-4" />}
             foot={`${formatBRLCompact(d.purchaseOrdersOpen.value)} a receber de fornecedores`}

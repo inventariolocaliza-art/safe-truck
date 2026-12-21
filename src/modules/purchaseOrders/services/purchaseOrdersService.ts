@@ -17,7 +17,7 @@ interface Store {
 const storageKey = (companyId: string) => `elevatruck-demo-purchase-orders:${companyId}`;
 const uid = () => crypto.randomUUID();
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-export const formatOrderNumber = (n: number) => `PED-${String(n).padStart(6, '0')}`;
+export const formatOrderNumber = (n: number) => `OS-${String(n).padStart(6, '0')}`;
 
 function load(companyId: string): Store {
   const raw = localStorage.getItem(storageKey(companyId));
@@ -44,7 +44,7 @@ const activeFor = (store: Store, quoteId: string) => store.orders.find((o) => o.
 function mutate(companyId: string, id: string, fn: (o: PurchaseOrder) => void) {
   const store = load(companyId);
   const order = store.orders.find((o) => o.id === id);
-  if (!order) throw new Error('Pedido não encontrado.');
+  if (!order) throw new Error('OS não encontrada.');
   fn(order);
   persist(companyId, store);
   return order;
@@ -57,7 +57,7 @@ export const purchaseOrdersService = {
 
   async getOrder(companyId: string, id: string) {
     const order = load(companyId).orders.find((o) => o.id === id);
-    if (!order) throw new Error('Pedido não encontrado.');
+    if (!order) throw new Error('OS não encontrada.');
     return order;
   },
 
@@ -67,12 +67,12 @@ export const purchaseOrdersService = {
 
   async generateFromQuote(companyId: string, companyName: string, quoteId: string, userName: string) {
     const quote = await quotesService.getQuote(companyId, quoteId);
-    if (quote.status !== 'approved') throw new Error('Só é possível gerar pedido de orçamento aprovado.');
+    if (quote.status !== 'approved') throw new Error('Só é possível gerar OS de orçamento aprovado.');
     if (quote.items.length === 0) throw new Error('O orçamento não tem itens.');
 
     const store = load(companyId);
     const existing = activeFor(store, quoteId);
-    if (existing) throw new Error(`Este orçamento já gerou o pedido ${existing.number}.`);
+    if (existing) throw new Error(`Este orçamento já gerou a ${existing.number}.`);
 
     const totals = quoteTotals(quote.items, quote.globalDiscountPct);
     store.seq += 1;
@@ -110,13 +110,13 @@ export const purchaseOrdersService = {
       history: [],
     };
     order.history.push(
-      event(userName, 'created', `Pedido gerado a partir do orçamento ${quote.number}`, [
+      event(userName, 'created', `OS gerada a partir do orçamento ${quote.number}`, [
         `${order.items.length} ${order.items.length === 1 ? 'item' : 'itens'} · Total: ${brl(order.total)}`,
       ]),
     );
     store.orders.push(order);
     persist(companyId, store);
-    await quotesService.recordEvent(companyId, quote.id, userName, `Pedido de compra ${order.number} gerado`, [`Total: ${brl(order.total)}`]);
+    await quotesService.recordEvent(companyId, quote.id, userName, `${order.number} gerada`, [`Total: ${brl(order.total)}`]);
     return order;
   },
 
@@ -194,14 +194,14 @@ export const purchaseOrdersService = {
     if (reason.trim().length < 3) throw new Error('Informe o motivo do cancelamento.');
     const store = load(companyId);
     const order = store.orders.find((o) => o.id === id);
-    if (!order) throw new Error('Pedido não encontrado.');
-    if (order.status === 'cancelled') throw new Error('O pedido já está cancelado.');
+    if (!order) throw new Error('OS não encontrada.');
+    if (order.status === 'cancelled') throw new Error('A OS já está cancelada.');
     if (order.status === 'finished') throw new Error('Serviço concluído não pode ser cancelado.');
     order.status = 'cancelled';
     order.cancelReason = reason.trim();
-    order.history.push(event(userName, 'cancelled', 'Pedido cancelado', [reason.trim()]));
+    order.history.push(event(userName, 'cancelled', 'OS cancelada', [reason.trim()]));
     persist(companyId, store);
-    await quotesService.recordEvent(companyId, order.quoteId, userName, `Pedido de compra ${order.number} cancelado`, [reason.trim()]);
+    await quotesService.recordEvent(companyId, order.quoteId, userName, `${order.number} cancelada`, [reason.trim()]);
     return order;
   },
 };

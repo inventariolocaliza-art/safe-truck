@@ -49,7 +49,7 @@ export interface PurchaseOrderAdditional {
 
 export interface PurchaseOrder {
   id: string;
-  /** Sequencial por empresa: PED-000001 */
+  /** Sequencial por empresa: OS-000001 */
   number: string;
   companyId: string;
   companyName: string;

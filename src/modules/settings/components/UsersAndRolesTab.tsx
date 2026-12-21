@@ -16,7 +16,7 @@ import { formatCurrencyBRL } from '@/utils/formatters';
 const MODULE_LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
   quotes: 'Orçamentos',
-  purchase_orders: 'Pedidos de Compra',
+  purchase_orders: 'Ordens de Serviço (OS)',
   purchases: 'Compras',
   inventory: 'Estoque',
   financial: 'Financeiro',
