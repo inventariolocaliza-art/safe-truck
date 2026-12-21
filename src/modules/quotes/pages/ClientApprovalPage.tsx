@@ -5,8 +5,8 @@ import { CheckCircle2, Clock, Loader2, ShieldCheck, XCircle } from 'lucide-react
 import { quotesService } from '@/modules/quotes/services/quotesService';
 import { lineTotals, quoteTotals } from '@/modules/quotes/quoteMath';
 import { CONSENT_TEXT, isLinkExpired, validateClientResponse, type ClientDecision } from '@/modules/quotes/approval';
-import { SelfieCapture } from '@/modules/quotes/components/SelfieCapture';
 import { SignaturePad } from '@/modules/quotes/components/SignaturePad';
+import { QuotePhotos } from '@/modules/quotes/components/QuotePhotos';
 import { loadDemoMemberships } from '@/lib/demoAuth';
 import { getCompanyLogo } from '@/utils/companyBrand';
 import { formatCpfCnpj, formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
@@ -39,13 +39,13 @@ function Notice({ icon: Icon, tone, title, text }: { icon: typeof Clock; tone: s
   );
 }
 
-/** Página pública (sem login) em que o cliente vê a proposta e aprova com foto do rosto e assinatura. */
+/** Página pública (sem login) em que o cliente vê a proposta e aprova com nome, CPF e assinatura. */
 export function ClientApprovalPage() {
   const { token = '' } = useParams();
   const [mode, setMode] = useState<ClientDecision | null>(null);
   const [name, setName] = useState('');
   const [cpf, setCpf] = useState('');
-  const [selfie, setSelfie] = useState<string | null>(null);
+  const selfie = null; // foto do rosto não é mais pedida (0014)
   const [signature, setSignature] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [note, setNote] = useState('');
@@ -179,6 +179,13 @@ export function ClientApprovalPage() {
             )}
           </dl>
         )}
+
+        {!!quote.photos?.length && (
+          <div className="mt-4">
+            <p className="mb-2 text-xs text-slate-500">Fotos</p>
+            <QuotePhotos photos={quote.photos} editable={false} onChange={() => {}} />
+          </div>
+        )}
       </section>
 
       {!mode ? (
@@ -216,10 +223,6 @@ export function ClientApprovalPage() {
                   value={cpf}
                   onChange={(e) => setCpf(formatCpfCnpj(e.target.value).slice(0, 14))}
                 />
-              </div>
-              <div>
-                <p className="erp-label">Foto do rosto *</p>
-                <SelfieCapture value={selfie} onChange={setSelfie} />
               </div>
               <div>
                 <p className="erp-label">Assinatura *</p>

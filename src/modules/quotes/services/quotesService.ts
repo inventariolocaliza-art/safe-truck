@@ -316,7 +316,7 @@ const localQuotes = {
         signer,
         'status',
         approved ? 'Aprovado pelo cliente pelo link' : 'Recusado pelo cliente pelo link',
-        approved ? [`Assinado por ${signer} · CPF ${maskCpf(input.signerCpf)}`, 'Foto do rosto e assinatura registradas'] : [input.note.trim()],
+        approved ? [`Assinado por ${signer} · CPF ${maskCpf(input.signerCpf)}`, 'Assinatura registrada'] : [input.note.trim()],
       ),
     );
     persist(companyId, store);
@@ -613,6 +613,7 @@ const dbQuotes: typeof localQuotes = {
       deliveryTerms: q.delivery_terms ?? '',
       notes: q.notes ?? '',
       globalDiscountPct: Number(q.global_discount_pct ?? 0),
+      photos: q.photos ?? [],
       items: ((q.items ?? []) as Row[]).map((i, n) => ({
         id: String(n),
         catalogItemId: null,

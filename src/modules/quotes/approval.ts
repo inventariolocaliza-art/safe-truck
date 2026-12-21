@@ -15,7 +15,7 @@ export interface ClientResponseInput {
 }
 
 export const CONSENT_TEXT =
-  'Autorizo o registro da minha foto, assinatura, nome e CPF exclusivamente como comprovação desta aprovação, ' +
+  'Autorizo o registro da minha assinatura, nome e CPF exclusivamente como comprovação desta aprovação, ' +
   'conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).';
 
 export const onlyDigits = (v: string) => v.replace(/\D/g, '');
@@ -48,9 +48,8 @@ export function validateClientResponse(input: ClientResponseInput): string | nul
     return input.note.trim().length < 3 ? 'Conte o motivo da recusa.' : null;
   }
   if (!isValidCpf(input.signerCpf)) return 'CPF inválido.';
-  if (!input.selfie?.startsWith('data:image/')) return 'Tire a foto do rosto para confirmar a aprovação.';
   if (!input.signature?.startsWith('data:image/png')) return 'Assine no quadro para confirmar a aprovação.';
-  if (!input.consent) return 'É preciso autorizar o registro da foto para aprovar.';
+  if (!input.consent) return 'É preciso autorizar o registro dos seus dados para aprovar.';
   return null;
 }
 
