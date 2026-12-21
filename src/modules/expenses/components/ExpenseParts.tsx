@@ -18,7 +18,7 @@ export function ExpenseStatusBadge({ expense }: { expense: Pick<Expense, 'status
 export const blankExpense = (): ExpenseDraft => ({ date: localToday(), category: 'food', amount: 0, description: '', trip: '', receipt: null });
 
 /** Reduz a foto para no máx. 1000 px e JPEG 60% (~80 KB): legível e leve para enviar pelo 4G. */
-function compressImage(file: File): Promise<string> {
+export function compressImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();

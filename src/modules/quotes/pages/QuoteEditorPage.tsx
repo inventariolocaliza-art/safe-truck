@@ -13,6 +13,7 @@ import { ActionModal, ApprovalLinkModal, SendModal, type SendChannel, type SendV
 import { ClientResponseCard } from '@/modules/quotes/components/ClientResponseCard';
 import { whatsappUrl } from '@/modules/quotes/approval';
 import { QuotePrint } from '@/modules/quotes/components/QuotePrint';
+import { QuotePhotos } from '@/modules/quotes/components/QuotePhotos';
 import { QUOTE_SETTINGS, addDays, quotesService } from '@/modules/quotes/services/quotesService';
 import { quoteTotals } from '@/modules/quotes/quoteMath';
 import { STATUS_TRANSITIONS, type Quote, type QuoteCustomer, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
@@ -30,6 +31,7 @@ const toDraft = (q: Quote): QuoteDraft => ({
   notes: q.notes,
   globalDiscountPct: q.globalDiscountPct,
   items: q.items,
+  photos: q.photos ?? [],
 });
 
 const emptyDraft = (): QuoteDraft => ({
@@ -43,6 +45,7 @@ const emptyDraft = (): QuoteDraft => ({
   notes: '',
   globalDiscountPct: 0,
   items: [],
+  photos: [],
 });
 
 // Nome + CPF/CNPJ: distingue clientes homônimos na lista (o datalist só mostra o value).
@@ -396,6 +399,10 @@ export function QuoteEditorPage() {
             </fieldset>
           </section>
 
+          <section className="erp-card p-5">
+            <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">Fotos</h2>
+            <QuotePhotos photos={draft.photos ?? []} editable={editable} onChange={(photos) => set({ photos })} />
+          </section>
         </div>
 
         <QuoteSummary

@@ -50,6 +50,8 @@ export interface Quote {
   /** Desconto geral sobre o subtotal, em % (0–100). */
   globalDiscountPct: number;
   items: QuoteItem[];
+  /** Fotos (JPEG em data URL, já comprimidas). Ausente em orçamentos anteriores a elas. */
+  photos?: string[];
   status: QuoteStatus;
   rejectionReason: string | null;
   sentAt: string | null;
@@ -98,6 +100,7 @@ export type QuoteDraft = Pick<
   | 'notes'
   | 'globalDiscountPct'
   | 'items'
+  | 'photos'
 >;
 
 export interface QuoteCustomer {

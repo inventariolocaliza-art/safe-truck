@@ -54,7 +54,14 @@ function load(companyId: string): Store {
 }
 
 function persist(companyId: string, store: Store) {
-  localStorage.setItem(storageKey(companyId), JSON.stringify(store));
+  try {
+    localStorage.setItem(storageKey(companyId), JSON.stringify(store));
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'QuotaExceededError') {
+      throw new Error('Sem espaço para salvar no navegador. Remova algumas fotos e tente de novo.');
+    }
+    throw err;
+  }
 }
 
 function entry(userName: string, action: QuoteHistoryEntry['action'], summary: string, details: string[] = []): QuoteHistoryEntry {
@@ -97,6 +104,12 @@ function describeChanges(before: QuoteDraft, after: QuoteDraft): string[] {
   }
   for (const old of before.items) {
     if (!newIds.has(old.id)) out.push(`Item removido: ${old.description}`);
+  }
+
+  const photosBefore = before.photos?.length ?? 0;
+  const photosAfter = after.photos?.length ?? 0;
+  if (photosBefore !== photosAfter || before.photos?.some((p, i) => p !== after.photos?.[i])) {
+    out.push(`Fotos: ${photosBefore} → ${photosAfter}`);
   }
 
   const totalBefore = quoteTotals(before.items, before.globalDiscountPct).total;
