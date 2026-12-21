@@ -214,3 +214,34 @@ ALTER TABLE safetruck.service_tickets ADD CONSTRAINT service_tickets_vehicle_pla
 -- 0024: relato do cliente opcional (campo saiu do checklist).
 ALTER TABLE safetruck.service_tickets DROP CONSTRAINT IF EXISTS service_tickets_customer_report_check;
 ALTER TABLE safetruck.service_tickets ALTER COLUMN customer_report SET DEFAULT '';
+
+-- 0025: apagar orçamento/OS que está ligado a um atendimento.
+-- Apagar orçamento/OS ligado a atendimento: o FK (ON DELETE SET NULL) limpa o vínculo no atendimento,
+-- e a trava de etapas recusava. Libera a trava só dentro destas exclusões.
+CREATE OR REPLACE FUNCTION safetruck.delete_quote(p_quote_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = safetruck
+AS $$
+BEGIN
+  IF lower(coalesce(auth.jwt() ->> 'email', '')) <> 'ricardoluz@lynustech.com.br' THEN
+    RAISE EXCEPTION 'Sem permissão para apagar orçamentos.';
+  END IF;
+  PERFORM set_config('app.ticket_flow', 'on', true);
+  DELETE FROM safetruck.quotes WHERE id = p_quote_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Orçamento não encontrado.';
+  END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION safetruck.delete_purchase_order(p_order_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = safetruck
+AS $$
+BEGIN
+  IF lower(coalesce(auth.jwt() ->> 'email', '')) <> 'ricardoluz@lynustech.com.br' THEN
+    RAISE EXCEPTION 'Sem permissão para apagar OS.';
+  END IF;
+  PERFORM set_config('app.ticket_flow', 'on', true);
+  DELETE FROM safetruck.purchase_orders WHERE id = p_order_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OS não encontrada.'; END IF;
+END;
+$$;
