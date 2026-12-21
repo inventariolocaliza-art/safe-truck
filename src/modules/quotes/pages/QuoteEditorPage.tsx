@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, CheckCircle2, ClipboardList, Info, Link2, Loader2, Printer, RotateCcw, Save, Send, XCircle } from 'lucide-react';
+import { ArrowLeft, Ban, CheckCircle2, ClipboardList, Info, Link2, Loader2, Printer, RotateCcw, Save, Send, Trash2, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/contexts/CompanyContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -148,6 +148,19 @@ export function QuoteEditorPage() {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao atualizar status.'),
   });
 
+  // Exclusão definitiva: só este usuário (o banco confere de novo em delete_quote).
+  const canDelete = user?.email?.toLowerCase() === 'ricardoluz@lynusteh.com.br';
+  const remove = useMutation({
+    mutationFn: () => quotesService.deleteQuote(companyId, id!),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: ['quote', companyId, id] });
+      void qc.invalidateQueries({ queryKey: ['quotes', companyId] });
+      toast.success('Orçamento apagado.');
+      navigate('/orcamentos', { replace: true });
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao apagar orçamento.'),
+  });
+
   const showLink = useMutation({
     mutationFn: () => quotesService.createApprovalLink(companyId, id!, userName),
     onSuccess: (saved) => {
@@ -269,6 +282,17 @@ export function QuoteEditorPage() {
             <Printer className="h-4 w-4" />
             Imprimir / PDF
           </button>
+          {canDelete && !isNew && (
+            <button
+              type="button"
+              disabled={remove.isPending}
+              onClick={() => window.confirm(`Apagar o orçamento ${quote?.number ?? ''} de vez? Não dá para desfazer.`) && remove.mutate()}
+              className="erp-btn-secondary text-red-600 dark:text-red-400"
+            >
+              {remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              Apagar
+            </button>
+          )}
           {can('cancelled') && hasPermission('quotes', 'delete') && (
             <button type="button" onClick={() => setDialog('cancel')} className="erp-btn-secondary">
               <Ban className="h-4 w-4" />

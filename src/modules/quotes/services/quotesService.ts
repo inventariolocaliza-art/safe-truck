@@ -224,6 +224,12 @@ const localQuotes = {
     return quote;
   },
 
+  async deleteQuote(companyId: string, id: string): Promise<void> {
+    const store = load(companyId);
+    store.quotes = store.quotes.filter((q) => q.id !== id);
+    persist(companyId, store);
+  },
+
   async changeStatus(
     companyId: string,
     id: string,
@@ -580,6 +586,11 @@ const dbQuotes: typeof localQuotes = {
     if (removed.length) fail((await db.from('quote_items').delete().in('id', removed)).error);
     await addEvent(companyId, quoteId, 'updated', 'Orçamento alterado', changes);
     return dbQuotes.getQuote(companyId, quoteId);
+  },
+
+  async deleteQuote(_companyId, id) {
+    // A função do banco confere o usuário autorizado e se há pedido gerado.
+    fail((await db.rpc('delete_quote', { p_quote_id: id })).error);
   },
 
   async changeStatus(companyId, id, to, _userName, note) {
