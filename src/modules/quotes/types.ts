@@ -42,6 +42,8 @@ export interface Quote {
   customerName: string;
   customerEmail: string;
   title: string;
+  /** Placa do veículo do orçamento, normalizada (ABC1D23). Ausente em orçamentos antigos. */
+  plate?: string;
   /** AAAA-MM-DD */
   validUntil: string;
   paymentTerms: string;
@@ -94,6 +96,7 @@ export type QuoteDraft = Pick<
   | 'customerName'
   | 'customerEmail'
   | 'title'
+  | 'plate'
   | 'validUntil'
   | 'paymentTerms'
   | 'deliveryTerms'

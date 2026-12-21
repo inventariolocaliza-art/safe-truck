@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { formatPlate, isValidPlate, normalizePlate } from '@/modules/fleet/services/fleetService';
 import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { quoteTotals, round2 } from '@/modules/quotes/quoteMath';
 import { customersKey } from '@/modules/settings/services/settingsDemo';
@@ -78,6 +79,7 @@ function describeChanges(before: QuoteDraft, after: QuoteDraft): string[] {
   field('Cliente', before.customerName, after.customerName);
   field('E-mail do cliente', before.customerEmail, after.customerEmail);
   field('Título', before.title, after.title);
+  field('Placa', formatPlate(before.plate ?? ''), formatPlate(after.plate ?? ''));
   if (before.validUntil !== after.validUntil) out.push(`Validade: ${dateBR(before.validUntil)} → ${dateBR(after.validUntil)}`);
   field('Condições de pagamento', before.paymentTerms, after.paymentTerms);
   field('Prazo de entrega', before.deliveryTerms, after.deliveryTerms);
@@ -123,6 +125,7 @@ function describeChanges(before: QuoteDraft, after: QuoteDraft): string[] {
 function validateDraft(draft: QuoteDraft) {
   if (!draft.customerName.trim()) throw new Error('Informe o cliente.');
   if (!draft.title.trim()) throw new Error('Informe o título do orçamento.');
+  if (draft.plate && !isValidPlate(draft.plate)) throw new Error('Placa inválida. Use ABC-1234 ou ABC1D23.');
   if (!draft.validUntil) throw new Error('Informe a data de validade.');
   if (draft.items.length === 0) throw new Error('Inclua pelo menos um item.');
   if (draft.globalDiscountPct < 0 || draft.globalDiscountPct > 100) throw new Error('O desconto geral deve ficar entre 0% e 100%.');
@@ -140,6 +143,7 @@ const cleanDraft = (d: QuoteDraft): QuoteDraft => ({
   customerName: d.customerName.trim(),
   customerEmail: d.customerEmail.trim(),
   title: d.title.trim(),
+  plate: normalizePlate(d.plate ?? ''),
   globalDiscountPct: round2(d.globalDiscountPct),
   items: d.items.map((i) => ({
     ...i,

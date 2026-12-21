@@ -10,6 +10,7 @@ import { QUOTE_SETTINGS, quotesService } from '@/modules/quotes/services/quotesS
 import { quoteTotals } from '@/modules/quotes/quoteMath';
 import { STATUS_LABEL, type Quote, type QuoteStatus } from '@/modules/quotes/types';
 import { formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
+import { formatPlate, normalizePlate } from '@/modules/fleet/services/fleetService';
 
 type Filter = 'all' | QuoteStatus | 'expired';
 const FILTERS: Filter[] = ['all', 'draft', 'sent', 'expired', 'approved', 'rejected', 'cancelled'];
@@ -36,7 +37,7 @@ export function QuotesPage() {
     const term = search.trim().toLowerCase();
     return quotes
       .filter((q) => matches(q, filter))
-      .filter((q) => !term || `${q.number} ${q.customerName} ${q.title}`.toLowerCase().includes(term))
+      .filter((q) => !term || `${q.number} ${q.customerName} ${q.title} ${q.plate ?? ''}`.toLowerCase().includes(term) || (!!q.plate && !!normalizePlate(term) && q.plate.includes(normalizePlate(term))))
       .map((q) => ({ quote: q, totals: quoteTotals(q.items, q.globalDiscountPct) }));
   }, [quotes, filter, search]);
 
@@ -159,7 +160,10 @@ export function QuotesPage() {
                         </td>
                         <td className="max-w-xs px-4 py-3">
                           <p className="truncate font-medium text-slate-900 dark:text-white">{quote.customerName}</p>
-                          <p className="truncate text-xs text-slate-500">{quote.title}</p>
+                          <p className="truncate text-xs text-slate-500">
+                            {quote.title}
+                            {quote.plate && <span className="ml-1 font-mono">· {formatPlate(quote.plate)}</span>}
+                          </p>
                         </td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{formatDateBR(quote.createdAt)}</td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">

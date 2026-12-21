@@ -19,12 +19,14 @@ import { quoteTotals } from '@/modules/quotes/quoteMath';
 import { STATUS_TRANSITIONS, type Quote, type QuoteCustomer, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
 import { formatCpfCnpj, formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 import { purchaseOrdersService } from '@/modules/purchaseOrders/services/purchaseOrdersService';
+import { formatPlate, isValidPlate } from '@/modules/fleet/services/fleetService';
 
 const toDraft = (q: Quote): QuoteDraft => ({
   customerId: q.customerId,
   customerName: q.customerName,
   customerEmail: q.customerEmail,
   title: q.title,
+  plate: q.plate ?? '',
   validUntil: q.validUntil,
   paymentTerms: q.paymentTerms,
   deliveryTerms: q.deliveryTerms,
@@ -39,6 +41,7 @@ const emptyDraft = (): QuoteDraft => ({
   customerName: '',
   customerEmail: '',
   title: '',
+  plate: '',
   validUntil: addDays(QUOTE_SETTINGS.validityDays),
   paymentTerms: '28 dias após emissão da nota',
   deliveryTerms: '',
@@ -370,7 +373,7 @@ export function QuoteEditorPage() {
                 <label className="erp-label" htmlFor="q-email">E-mail do cliente</label>
                 <input id="q-email" type="email" value={draft.customerEmail} onChange={(e) => set({ customerEmail: e.target.value })} className="erp-input" />
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label className="erp-label" htmlFor="q-title">Título *</label>
                 <input
                   id="q-title"
@@ -379,6 +382,21 @@ export function QuoteEditorPage() {
                   placeholder="Ex.: Içamento de estrutura metálica — obra centro"
                   className="erp-input"
                 />
+              </div>
+              <div>
+                <label className="erp-label" htmlFor="q-plate">Placa</label>
+                <input
+                  id="q-plate"
+                  value={draft.plate ?? ''}
+                  onChange={(e) => set({ plate: e.target.value.toUpperCase() })}
+                  onBlur={() => draft.plate && set({ plate: formatPlate(draft.plate) })}
+                  placeholder="ABC-1234 ou ABC1D23"
+                  maxLength={8}
+                  className="erp-input font-mono uppercase"
+                />
+                {draft.plate && !isValidPlate(draft.plate) && (
+                  <p className="mt-1 text-xs text-red-600">Placa inválida. Use ABC-1234 ou ABC1D23.</p>
+                )}
               </div>
               <div>
                 <label className="erp-label" htmlFor="q-valid">Validade *</label>

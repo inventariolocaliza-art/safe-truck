@@ -1,6 +1,7 @@
 import type { CompanyRow } from '@/types/common';
 import { getCompanyLogo } from '@/utils/companyBrand';
 import { formatCnpj, formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
+import { formatPlate } from '@/modules/fleet/services/fleetService';
 import type { quoteTotals } from '@/modules/quotes/quoteMath';
 import type { ClientResponse, QuoteDraft } from '@/modules/quotes/types';
 
@@ -69,6 +70,7 @@ export function QuotePrint({
         </section>
 
         {draft.title && <h1 className="mt-7 text-[15px] font-bold text-slate-900">{draft.title}</h1>}
+        {draft.plate && <p className="mt-1 text-[12px] text-slate-700">Placa: <span className="font-mono font-semibold">{formatPlate(draft.plate)}</span></p>}
 
         {/* Itens */}
         <table className="mt-3 w-full border-collapse">
