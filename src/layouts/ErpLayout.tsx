@@ -51,7 +51,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Configurações', to: '/configuracoes', icon: Settings, module: 'settings', phase: 3, description: 'Empresa, usuários e perfis' },
 ];
 
-// App instalado (APK/PWA): só Operação e Equipe. `?app` força o modo no navegador, para testar no computador.
+// App instalado (APK/PWA): só Checklist, Operação e Equipe. `?app` força o modo no navegador, para testar no computador.
 const IS_APP =
   window.matchMedia('(display-mode: standalone)').matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true ||
@@ -59,6 +59,7 @@ const IS_APP =
   new URLSearchParams(window.location.search).has('app');
 
 const APP_TABS = [
+  { label: 'Checklist', hint: 'Atendimentos', to: '/atendimentos', icon: ClipboardCheck, module: 'quotes' as PermissionModule },
   { label: 'Operação', hint: 'Orçamentos', to: '/orcamentos', icon: FileText, module: 'quotes' as PermissionModule },
   { label: 'Equipe', hint: 'Despesas', to: '/despesas', icon: Users, module: 'expenses' as PermissionModule },
 ];
@@ -103,7 +104,7 @@ export function ErpLayout() {
         </header>
 
         <main className="p-3">
-          {tabs.length ? <Outlet /> : <p className="py-16 text-center text-sm text-slate-500">Seu perfil não tem acesso a Orçamentos nem a Despesas nesta empresa.</p>}
+          {tabs.length ? <Outlet /> : <p className="py-16 text-center text-sm text-slate-500">Seu perfil não tem acesso a Atendimentos, Orçamentos nem Despesas nesta empresa.</p>}
         </main>
 
         <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900">

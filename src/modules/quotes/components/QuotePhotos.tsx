@@ -18,7 +18,13 @@ function PhotoTile({ src, n }: { src: string; n: number }) {
 }
 
 /** Grade de fotos: o quadrante "+" abre câmera ou galeria (sem `capture`, o celular oferece as duas). */
-export function QuotePhotos({ photos, editable, onChange, max = MAX_PHOTOS }: { photos: string[]; editable: boolean; onChange: (photos: string[]) => void; max?: number }) {
+export function QuotePhotos({
+  photos,
+  editable,
+  onChange,
+  max = MAX_PHOTOS,
+  grid = 'grid-cols-3 sm:grid-cols-4',
+}: { photos: string[]; editable: boolean; onChange: (photos: string[]) => void; max?: number; grid?: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +66,7 @@ export function QuotePhotos({ photos, editable, onChange, max = MAX_PHOTOS }: { 
   return (
     <div>
       <input ref={inputRef} type="file" accept="image/*" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+      <div className={`grid gap-3 ${grid}`}>
         {photos.map((src, i) => (
           <div key={i} className="relative aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
             <PhotoTile src={src} n={i + 1} />

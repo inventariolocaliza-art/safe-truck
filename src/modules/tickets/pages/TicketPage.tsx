@@ -107,16 +107,20 @@ function StepTitle({ n, title, done, total, hint, action }: { n: number; title: 
   );
 }
 
+// Mesma grade nas fotos da entrada e nas de avarias: todas as fotos com o mesmo tamanho.
+const PHOTO_GRID = 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7';
+
 /** As 7 fotos obrigatórias da entrada, uma por quadro. Sem onChange, só exibe. */
 function EntryPhotos({ value, onChange }: { value: TicketChecklist['entryPhotos']; onChange?: (v: TicketChecklist['entryPhotos']) => void }) {
   return (
     <div>
       {!onChange && <p className="erp-label">Fotos obrigatórias</p>}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+      <div className={`grid gap-3 ${PHOTO_GRID}`}>
         {ENTRY_PHOTOS.map((p) => (
           <div key={p.key}>
             <p className={`mb-1 text-xs font-medium ${value[p.key] ? 'text-slate-600 dark:text-slate-300' : 'text-red-600'}`}>{p.label}</p>
             <QuotePhotos
+              grid="grid-cols-1"
               max={1}
               photos={value[p.key] ? [value[p.key]!] : []}
               editable={Boolean(onChange)}
@@ -231,7 +235,7 @@ function ChecklistForm({ value, onChange, companyId }: { value: TicketChecklist;
       </div>
       <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
         <StepTitle n={3} title="Fotos das avarias" hint={value.damages.trim() ? 'obrigatórias' : 'opcional · riscos, amassados, vidros, faróis'} />
-        <QuotePhotos photos={value.photos} editable onChange={(photos) => set({ photos })} />
+        <QuotePhotos grid={PHOTO_GRID} photos={value.photos} editable onChange={(photos) => set({ photos })} />
       </div>
       <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
         <StepTitle
@@ -466,7 +470,7 @@ export function TicketPage() {
             {t.photos.length > 0 && (
               <div className="sm:col-span-2 lg:col-span-3">
                 <p className="erp-label">Fotos das avarias</p>
-                <QuotePhotos photos={t.photos} editable={false} onChange={() => undefined} />
+                <QuotePhotos grid={PHOTO_GRID} photos={t.photos} editable={false} onChange={() => undefined} />
               </div>
             )}
             {t.inspection.length > 0 && (
