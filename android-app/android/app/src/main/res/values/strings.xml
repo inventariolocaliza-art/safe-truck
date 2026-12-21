@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Eleva Truck</string>
+    <string name="title_activity_main">Eleva Truck</string>
+    <string name="package_name">com.elevatruck.erp</string>
+    <string name="custom_url_scheme">com.elevatruck.erp</string>
+</resources>

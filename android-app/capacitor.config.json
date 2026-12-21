@@ -1,0 +1,10 @@
+{
+  "appId": "com.elevatruck.erp",
+  "appName": "Eleva Truck",
+  "webDir": "www",
+  "appendUserAgent": "ElevaTruckApp",
+  "server": {
+    "url": "https://safe-truck-one.vercel.app/despesas",
+    "androidScheme": "https"
+  }
+}
