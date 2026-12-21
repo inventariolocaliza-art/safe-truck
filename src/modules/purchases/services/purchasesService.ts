@@ -1,3 +1,5 @@
+import { DEMO_ENABLED } from '@/lib/demoAuth';
+import { db, must, profileNames, type Row } from '@/lib/db';
 import { round2 } from '@/modules/quotes/quoteMath';
 import { quotesService } from '@/modules/quotes/services/quotesService';
 import { inventoryService, localToday } from '@/modules/inventory/services/inventoryService';
@@ -14,10 +16,8 @@ import {
 } from '@/modules/purchases/types';
 
 /**
- * shortcut: compras no localStorage do navegador (por empresa) enquanto o banco não está conectado,
- * como em quotesService. Saldos e entradas ficam no módulo de Estoque (inventoryService). Ao conectar
- * o Supabase, trocar o corpo destas funções pelas tabelas e pela RPC receive_purchase da migração
- * 0011_purchases.sql — as assinaturas já são as que as telas usam.
+ * Modo demonstração: compras no localStorage. Conectado: tabelas da migração 0011_purchases.sql, com
+ * numeração, transições e recebimento (RPC receive_purchase, atômica) validados no banco.
  */
 
 interface Store {
@@ -152,7 +152,7 @@ function stockSnapshot(stock: Record<string, StockBalance>, p: Purchase): string
 
 /* ---------- API ---------- */
 
-export const purchasesService = {
+const localPurchases = {
   async listPurchases(companyId: string): Promise<Purchase[]> {
     return [...(await load(companyId)).purchases].sort((a, b) => b.number.localeCompare(a.number));
   },
@@ -321,3 +321,136 @@ export const purchasesService = {
     return p;
   },
 };
+
+/* ---------- Banco (Supabase) ---------- */
+
+const PURCHASE_SELECT =
+  '*, supplier:suppliers(name, trade_name), order:quotes(number), purchase_items(*, product:stock_products(code, name, unit)), purchase_events(*)';
+
+async function toPurchases(rows: Row[]): Promise<Purchase[]> {
+  const names = await profileNames(rows.flatMap((r) => [r.created_by, ...((r.purchase_events ?? []) as Row[]).map((e) => e.user_id)]));
+  return rows.map((r) => ({
+    id: r.id,
+    number: r.number,
+    supplierId: r.supplier_id,
+    supplierName: r.supplier?.trade_name || r.supplier?.name || '',
+    orderId: r.order_quote_id,
+    orderNumber: r.order?.number ?? null,
+    paymentTerms: r.payment_terms,
+    expectedDelivery: r.expected_delivery,
+    notes: r.notes,
+    items: ((r.purchase_items ?? []) as Row[])
+      .sort((a, b) => a.position - b.position)
+      .map((i) => ({
+        id: i.id,
+        productId: i.product_id,
+        code: i.product?.code ?? '',
+        description: i.product?.name ?? '',
+        unit: i.product?.unit ?? 'un',
+        neededQty: Number(i.needed_qty),
+        quantity: Number(i.quantity),
+        unitCost: Number(i.unit_cost),
+        receivedQty: Number(i.received_qty),
+      })),
+    status: r.status,
+    approvedAt: r.approved_at,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    createdBy: names.get(r.created_by) ?? 'Usuário',
+    history: ((r.purchase_events ?? []) as Row[])
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((e) => ({ id: e.id, at: e.created_at, userName: names.get(e.user_id) ?? 'Usuário', action: e.action, summary: e.summary, details: e.details ?? [] })),
+  }));
+}
+
+async function addPurchaseEvent(companyId: string, purchaseId: string, action: PurchaseHistoryEntry['action'], summary: string, details: string[] = []) {
+  await must(db.from('purchase_events').insert({ purchase_id: purchaseId, company_id: companyId, action, summary, details }));
+}
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+const dbPurchases: typeof localPurchases = {
+  getStock: localPurchases.getStock,
+  listOrders: localPurchases.listOrders,
+
+  async listPurchases(companyId) {
+    return toPurchases(await must(db.from('purchases').select(PURCHASE_SELECT).eq('company_id', companyId).order('number', { ascending: false })));
+  },
+
+  async getPurchase(companyId, id) {
+    const row = await must<Row | null>(db.from('purchases').select(PURCHASE_SELECT).eq('company_id', companyId).eq('id', id).maybeSingle());
+    if (!row) throw new Error('Compra não encontrada.');
+    return (await toPurchases([row]))[0];
+  },
+
+  // Número, fornecedor/pedido da mesma empresa e edição só em rascunho: triggers da 0011.
+  async savePurchase(companyId, rawDraft, _userName, id) {
+    const draft = cleanDraft(rawDraft);
+    validateDraft(draft);
+    const fields = {
+      supplier_id: draft.supplierId,
+      order_quote_id: draft.orderId,
+      payment_terms: draft.paymentTerms,
+      expected_delivery: draft.expectedDelivery,
+      notes: draft.notes,
+    };
+    const before = id ? await dbPurchases.getPurchase(companyId, id) : null;
+    if (before && before.status !== 'draft') throw new Error('Só é possível editar compras em rascunho.');
+    const changes = before ? describeChanges(before, draft) : [];
+    if (before && changes.length === 0) return before;
+
+    const purchaseId = before
+      ? (await must(db.from('purchases').update(fields).eq('id', before.id)), before.id)
+      : (await must<Row>(db.from('purchases').insert({ ...fields, company_id: companyId }).select('id').single())).id;
+
+    const rows = draft.items.map((i, position) => ({
+      id: isUuid(i.id) ? i.id : crypto.randomUUID(),
+      purchase_id: purchaseId,
+      company_id: companyId,
+      product_id: i.productId,
+      position,
+      needed_qty: i.neededQty,
+      quantity: i.quantity,
+      unit_cost: i.unitCost,
+    }));
+    const keep = new Set(rows.map((r) => r.id));
+    const removed = (before?.items ?? []).filter((i) => !keep.has(i.id)).map((i) => i.id);
+    // Remove antes de gravar: o mesmo produto pode voltar numa linha nova (único por compra).
+    if (removed.length) await must(db.from('purchase_items').delete().in('id', removed));
+    await must(db.from('purchase_items').upsert(rows));
+
+    await addPurchaseEvent(
+      companyId,
+      purchaseId,
+      before ? 'updated' : 'created',
+      before ? 'Compra alterada' : 'Compra criada',
+      before ? changes : [`Fornecedor: ${draft.supplierName}`, `Total: ${brl(purchaseTotal(draft.items))}`],
+    );
+    return dbPurchases.getPurchase(companyId, purchaseId);
+  },
+
+  // Transições e permissões: trigger purchases_guard_update.
+  async changeStatus(companyId, id, to, _userName, note) {
+    const p = await dbPurchases.getPurchase(companyId, id);
+    if (!PURCHASE_TRANSITIONS[p.status].includes(to)) {
+      throw new Error(`Não é possível passar de "${PURCHASE_STATUS_LABEL[p.status]}" para "${PURCHASE_STATUS_LABEL[to]}".`);
+    }
+    if (to === 'cancelled' && !note?.trim()) throw new Error('Informe o motivo do cancelamento.');
+    const details = note?.trim() ? [note.trim()] : [];
+    if (to === 'approved') details.push('Estoque consultado na aprovação:', ...stockSnapshot(await dbPurchases.getStock(companyId, p.orderId), p));
+    await must(db.from('purchases').update({ status: to }).eq('id', id));
+    const summary = to === 'approved' ? 'Compra aprovada — aguardando entrega' : to === 'draft' ? 'Reaberta para revisão' : 'Compra cancelada';
+    await addPurchaseEvent(companyId, id, 'status', summary, details);
+    return dbPurchases.getPurchase(companyId, id);
+  },
+
+  // Itens, entrada no estoque, status e histórico numa transação só (RPC receive_purchase).
+  async receive(companyId, id, lines, _userName, note) {
+    const p_lines = lines.filter((l) => Number(l.quantity) > 0).map((l) => ({ item_id: l.itemId, quantity: Number(l.quantity) }));
+    if (!p_lines.length) throw new Error('Informe a quantidade conferida de pelo menos um item.');
+    await must(db.rpc('receive_purchase', { p_purchase_id: id, p_lines, p_note: note.trim() }));
+    return dbPurchases.getPurchase(companyId, id);
+  },
+};
+
+export const purchasesService: typeof localPurchases = DEMO_ENABLED ? localPurchases : dbPurchases;

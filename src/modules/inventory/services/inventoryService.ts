@@ -1,4 +1,5 @@
 import { DEMO_ENABLED } from '@/lib/demoAuth';
+import { db, must, type Row } from '@/lib/db';
 import { movementDelta, round3, validateQuantity } from '@/modules/inventory/stockMath';
 import {
   ORIGINS_BY_TYPE,
@@ -11,9 +12,8 @@ import {
 } from '@/modules/inventory/types';
 
 /**
- * shortcut: dados guardados no localStorage do navegador (por empresa) enquanto o banco não está
- * conectado. Ao conectar o Supabase, trocar o corpo destas funções por consultas às tabelas da
- * migração 0004_inventory.sql — a assinatura (async, mesmos tipos) já é a que as telas usam.
+ * Modo demonstração (sem Supabase): dados no localStorage. Conectado: tabelas da migração
+ * 0004_inventory.sql, onde o saldo só muda pelo trigger de movimentação (regra no banco).
  */
 
 /** Espelha company_settings.allow_negative_stock (padrão: bloqueado). */
@@ -46,16 +46,29 @@ function balanceOf(store: Store, productId: string) {
   return round3(store.movements.filter((m) => m.productId === productId).reduce((s, m) => s + m.quantity, 0));
 }
 
+function checkMovement(input: MovementInput) {
+  if (!ORIGINS_BY_TYPE[input.type].includes(input.origin)) throw new Error('Origem inválida para este tipo de movimentação.');
+  if (input.reason.trim().length < 3) throw new Error('Informe o motivo da movimentação.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error('Informe a data da movimentação.');
+  if (input.date > localToday()) throw new Error('A data não pode ser futura.');
+}
+
+type ProductInput = Omit<StockProduct, 'id' | 'createdAt'> & { id?: string; initialBalance?: number };
+
+function checkProduct(input: ProductInput) {
+  if (!input.code.trim()) throw new Error('Informe o código.');
+  if (input.name.trim().length < 2) throw new Error('Informe o nome do produto.');
+  if (!input.unit.trim()) throw new Error('Informe a unidade.');
+  if (!(input.minStock >= 0) || !(input.unitCost >= 0)) throw new Error('Estoque mínimo e custo não podem ser negativos.');
+}
+
 /** Monta a movimentação validada; usada pelo serviço e pela carga de demonstração. */
 function buildMovement(store: Store, input: MovementInput, userName: string, createdAt = new Date().toISOString()): StockMovement {
   const product = store.products.find((p) => p.id === input.productId);
   if (!product) throw new Error('Produto não encontrado.');
   if (!product.isActive) throw new Error('Produto inativo não recebe movimentações.');
-  if (!ORIGINS_BY_TYPE[input.type].includes(input.origin)) throw new Error('Origem inválida para este tipo de movimentação.');
-  if (input.reason.trim().length < 3) throw new Error('Informe o motivo da movimentação.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error('Informe a data da movimentação.');
-  if (input.date > localToday()) throw new Error('A data não pode ser futura.');
 
+  checkMovement(input);
   const balance = balanceOf(store, product.id);
   const error = validateQuantity(input.type, balance, input.quantity, INVENTORY_SETTINGS.allowNegativeStock);
   if (error) throw new Error(error);
@@ -76,7 +89,7 @@ function buildMovement(store: Store, input: MovementInput, userName: string, cre
   };
 }
 
-export const inventoryService = {
+const localInventory = {
   async listCategories(companyId: string) {
     return load(companyId).categories.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   },
@@ -111,15 +124,12 @@ export const inventoryService = {
   /** Cadastra/edita o produto. Na criação, `initialBalance` > 0 gera a entrada de saldo inicial. */
   async saveProduct(
     companyId: string,
-    input: Omit<StockProduct, 'id' | 'createdAt'> & { id?: string; initialBalance?: number },
+    input: ProductInput,
     userName: string,
   ) {
     const store = load(companyId);
+    checkProduct(input);
     const code = input.code.trim().toUpperCase();
-    if (!code) throw new Error('Informe o código.');
-    if (input.name.trim().length < 2) throw new Error('Informe o nome do produto.');
-    if (!input.unit.trim()) throw new Error('Informe a unidade.');
-    if (!(input.minStock >= 0) || !(input.unitCost >= 0)) throw new Error('Estoque mínimo e custo não podem ser negativos.');
     if (input.categoryId && !store.categories.some((c) => c.id === input.categoryId)) throw new Error('Categoria inválida.');
     if (store.products.some((p) => p.id !== input.id && p.code === code)) throw new Error(`O código ${code} já está em uso.`);
 
@@ -167,6 +177,109 @@ export const inventoryService = {
     return movement;
   },
 };
+
+/* ---------- Banco (Supabase) ---------- */
+
+const toCategory = (r: Row): StockCategory => ({ id: r.id, name: r.name, isActive: r.is_active });
+const toMovement = (r: Row): StockMovement => ({
+  id: r.id,
+  productId: r.product_id,
+  type: r.type,
+  origin: r.origin,
+  reference: r.reference,
+  quantity: Number(r.quantity),
+  balanceAfter: Number(r.balance_after),
+  date: r.movement_date,
+  reason: r.reason,
+  userName: r.user_name,
+  createdAt: r.created_at,
+});
+const toProduct = (r: Row): StockProduct => ({
+  id: r.id,
+  code: r.code,
+  name: r.name,
+  categoryId: r.category_id,
+  unit: r.unit,
+  minStock: Number(r.min_stock),
+  unitCost: Number(r.unit_cost),
+  location: r.location,
+  isActive: r.is_active,
+  createdAt: r.created_at,
+});
+
+const dbInventory: typeof localInventory = {
+  async listCategories(companyId) {
+    return (await must(db.from('stock_categories').select('*').eq('company_id', companyId).order('name'))).map(toCategory);
+  },
+
+  async saveCategory(companyId, input) {
+    const name = input.name.trim();
+    if (name.length < 2) throw new Error('Informe o nome da categoria.');
+    const row = { name, is_active: input.isActive };
+    const q = input.id
+      ? db.from('stock_categories').update(row).eq('id', input.id).eq('company_id', companyId)
+      : db.from('stock_categories').insert({ ...row, company_id: companyId });
+    return toCategory(await must<Row>(q.select().single()));
+  },
+
+  async listProducts(companyId) {
+    const [rows, moves] = await Promise.all([
+      must(db.from('stock_products').select('*').eq('company_id', companyId).order('name')),
+      must(db.from('stock_movements').select('product_id, created_at').eq('company_id', companyId).order('created_at', { ascending: false })),
+    ]);
+    const last = new Map<string, string>();
+    for (const m of moves) if (!last.has(m.product_id)) last.set(m.product_id, m.created_at);
+    return rows.map((r) => ({ ...toProduct(r), balance: Number(r.balance), lastMovementAt: last.get(r.id) ?? null }));
+  },
+
+  async saveProduct(companyId, input, userName) {
+    checkProduct(input);
+    const row = {
+      code: input.code.trim().toUpperCase(),
+      name: input.name.trim(),
+      category_id: input.categoryId || null,
+      unit: input.unit.trim(),
+      min_stock: round3(input.minStock),
+      unit_cost: Math.round(input.unitCost * 100) / 100,
+      location: input.location.trim(),
+      is_active: input.isActive,
+    };
+    const q = input.id
+      ? db.from('stock_products').update(row).eq('id', input.id).eq('company_id', companyId)
+      : db.from('stock_products').insert({ ...row, company_id: companyId });
+    const product = toProduct(await must<Row>(q.select().single()));
+    if (!input.id && input.initialBalance && input.initialBalance > 0) {
+      await dbInventory.registerMovement(
+        companyId,
+        { productId: product.id, type: 'in', origin: 'initial', reference: '', quantity: input.initialBalance, date: localToday(), reason: 'Saldo inicial no cadastro do produto' },
+        userName,
+      );
+    }
+    return product;
+  },
+
+  async listMovements(companyId) {
+    return (await must(db.from('stock_movements').select('*').eq('company_id', companyId).order('created_at', { ascending: false }))).map(toMovement);
+  },
+
+  // Saldo, bloqueio de negativo, permissão de ajuste e usuário são conferidos pelo trigger stock_movements_apply.
+  async registerMovement(companyId, input) {
+    checkMovement(input);
+    const row = {
+      company_id: companyId,
+      product_id: input.productId,
+      type: input.type,
+      origin: input.origin,
+      reference: input.reference.trim(),
+      input_quantity: input.quantity,
+      movement_date: input.date,
+      reason: input.reason.trim(),
+    };
+    return toMovement(await must<Row>(db.from('stock_movements').insert(row).select().single()));
+  },
+};
+
+export const inventoryService: typeof localInventory = DEMO_ENABLED ? localInventory : dbInventory;
 
 /* ---------- Dados de demonstração ---------- */
 
