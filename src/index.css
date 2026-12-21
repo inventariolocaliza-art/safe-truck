@@ -162,11 +162,12 @@
     backdrop-filter: none;
     background: rgba(10, 12, 20, 0.92);
   }
-  .floo-signin .rings .arc {
-    animation: none;
-  }
-  .floo-signin .rings .wave {
+  .floo-signin .rings {
     display: none;
+  }
+  .floo-signin *,
+  .floo-signin *::after {
+    animation: none !important;
   }
 }
 

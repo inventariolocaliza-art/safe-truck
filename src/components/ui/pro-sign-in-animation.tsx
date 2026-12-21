@@ -14,7 +14,8 @@ export function ProSignInAnimation({ header, footer, children }: ProSignInAnimat
 
   useEffect(() => {
     const portal = portalRef.current;
-    if (!portal || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // Celular/APK: sem parallax (redesenhar os anéis a cada quadro faz a tela piscar no WebView).
+    if (!portal || window.matchMedia('(prefers-reduced-motion: reduce), (max-width: 1023px)').matches) return;
 
     let frame = 0;
     let px = 0;

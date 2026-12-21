@@ -14,7 +14,8 @@ const ARRIVE = 1.4; // segundos até as duas logos se encontrarem
  * se encontram, são ligadas por um feixe de luz e depois flutuam com tilt 3D pelo mouse.
  */
 export function BrandIntro() {
-  const reduce = useReducedMotion();
+  // Celular/APK: animações infinitas estouram a memória gráfica do WebView (tela pisca), então fica tudo parado.
+  const reduce = useReducedMotion() || window.matchMedia('(max-width: 1023px)').matches;
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
   const rotateY = useSpring(useTransform(mx, [-1, 1], [-10, 10]), { stiffness: 80, damping: 18 });
