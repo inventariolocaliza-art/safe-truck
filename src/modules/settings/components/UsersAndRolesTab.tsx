@@ -39,7 +39,7 @@ const ACTION_LABELS: Record<string, string> = {
 const DEFAULT_PASSWORD = '123456';
 
 export function UsersAndRolesTab() {
-  const { activeCompany, hasPermission } = useCompany();
+  const { activeCompany, memberships, hasPermission } = useCompany();
   const toast = useToast();
   const qc = useQueryClient();
 
@@ -58,6 +58,7 @@ export function UsersAndRolesTab() {
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState(DEFAULT_PASSWORD);
+  const [newCompanyId, setNewCompanyId] = useState('');
   const [newRoleId, setNewRoleId] = useState('');
   const [newDeptId, setNewDeptId] = useState('');
   const [newLimit, setNewLimit] = useState('0');
@@ -86,6 +87,21 @@ export function UsersAndRolesTab() {
     queryFn: () => settingsService.listDepartments(activeCompany!.id),
     enabled: Boolean(activeCompany?.id),
   });
+
+  // Perfis/departamentos da empresa escolhida no modal de novo usuário (podem diferir da ativa)
+  const { data: newRoles = [] } = useQuery({
+    queryKey: ['roles', newCompanyId],
+    queryFn: () => settingsService.listRoles(newCompanyId),
+    enabled: createUserModal && Boolean(newCompanyId),
+  });
+
+  const { data: newDepartments = [] } = useQuery({
+    queryKey: ['departments', newCompanyId],
+    queryFn: () => settingsService.listDepartments(newCompanyId),
+    enabled: createUserModal && Boolean(newCompanyId),
+  });
+
+  const effectiveNewRoleId = newRoles.some((r) => r.id === newRoleId) ? newRoleId : (newRoles[0]?.id ?? '');
 
   const { data: allPermissions = [] } = useQuery({
     queryKey: ['all-permissions'],
@@ -124,13 +140,13 @@ export function UsersAndRolesTab() {
         email: newEmail,
         fullName: newName,
         password: newPassword,
-        companyId: activeCompany!.id,
-        roleId: newRoleId,
+        companyId: newCompanyId,
+        roleId: effectiveNewRoleId,
         departmentId: newDeptId || null,
         expenseMonthlyLimit: Number(newLimit) || 0,
       }),
     onSuccess: (data) => {
-      void qc.invalidateQueries({ queryKey: ['company-members', activeCompany?.id] });
+      void qc.invalidateQueries({ queryKey: ['company-members', newCompanyId] });
       toast.success(data?.existing ? 'Usuário já existente vinculado à empresa.' : 'Usuário criado. No primeiro acesso ele troca a senha.');
       setCreateUserModal(false);
       setNewName('');
@@ -213,7 +229,9 @@ export function UsersAndRolesTab() {
             <button
               type="button"
               onClick={() => {
-                setNewRoleId(roles[0]?.id ?? '');
+                setNewCompanyId(activeCompany?.id ?? '');
+                setNewRoleId('');
+                setNewDeptId('');
                 setCreateUserModal(true);
               }}
               className="erp-btn-primary text-xs"
@@ -413,7 +431,7 @@ export function UsersAndRolesTab() {
         open={createUserModal}
         onClose={() => setCreateUserModal(false)}
         title="Cadastrar Novo Usuário"
-        description="Cria o login no Supabase Auth via Edge Function segura e vincula a esta empresa."
+        description="Cria o login no Supabase Auth via Edge Function segura e vincula à empresa selecionada."
       >
         <form
           onSubmit={(e) => {
@@ -422,6 +440,24 @@ export function UsersAndRolesTab() {
           }}
           className="space-y-4"
         >
+          <div>
+            <label className="erp-label">Empresa *</label>
+            <select
+              required
+              className="erp-input"
+              value={newCompanyId}
+              onChange={(e) => {
+                setNewCompanyId(e.target.value);
+                setNewDeptId('');
+              }}
+            >
+              {memberships.map((m) => (
+                <option key={m.company_id} value={m.company_id}>
+                  {m.company?.trade_name ?? m.company?.legal_name ?? m.company_id}
+                </option>
+              ))}
+            </select>
+          </div>
           <div>
             <label className="erp-label">Nome Completo *</label>
             <input required className="erp-input" value={newName} onChange={(e) => setNewName(e.target.value)} />
@@ -455,10 +491,10 @@ export function UsersAndRolesTab() {
               <select
                 required
                 className="erp-input"
-                value={newRoleId}
+                value={effectiveNewRoleId}
                 onChange={(e) => setNewRoleId(e.target.value)}
               >
-                {roles.map((r) => (
+                {newRoles.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
                   </option>
@@ -473,7 +509,7 @@ export function UsersAndRolesTab() {
                 onChange={(e) => setNewDeptId(e.target.value)}
               >
                 <option value="">Sem departamento</option>
-                {departments.map((d) => (
+                {newDepartments.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
                   </option>
