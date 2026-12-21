@@ -210,3 +210,7 @@ ALTER TABLE safetruck.service_tickets DROP CONSTRAINT IF EXISTS service_tickets_
 ALTER TABLE safetruck.service_tickets ALTER COLUMN vehicle_plate SET DEFAULT '';
 ALTER TABLE safetruck.service_tickets ADD CONSTRAINT service_tickets_vehicle_plate_check
   CHECK (vehicle_plate = '' OR vehicle_plate ~ '^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$');
+
+-- 0024: relato do cliente opcional (campo saiu do checklist).
+ALTER TABLE safetruck.service_tickets DROP CONSTRAINT IF EXISTS service_tickets_customer_report_check;
+ALTER TABLE safetruck.service_tickets ALTER COLUMN customer_report SET DEFAULT '';

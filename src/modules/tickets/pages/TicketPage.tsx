@@ -197,15 +197,6 @@ function ChecklistForm({ value, onChange, companyId }: { value: TicketChecklist;
       <Field label="Telefone" id="t-phone">
         <input id="t-phone" type="tel" value={value.customerPhone} onChange={(e) => set({ customerPhone: e.target.value })} className="erp-input" />
       </Field>
-      <Field label="Condições gerais" id="t-cond" wide>
-        <textarea id="t-cond" rows={2} value={value.generalCondition} onChange={(e) => set({ generalCondition: e.target.value })} className="erp-input" />
-      </Field>
-      <Field label="Avarias existentes" id="t-dmg" wide>
-        <textarea id="t-dmg" rows={2} value={value.damages} onChange={(e) => set({ damages: e.target.value })} placeholder="Riscos, amassados, vidros, faróis…" className="erp-input" />
-      </Field>
-      <Field label="Relato do cliente *" id="t-report" wide>
-        <textarea id="t-report" rows={3} value={value.customerReport} onChange={(e) => set({ customerReport: e.target.value })} className="erp-input" />
-      </Field>
       <div className="sm:col-span-2 lg:col-span-3">
         <EntryPhotos value={value.entryPhotos} onChange={(entryPhotos) => set({ entryPhotos })} />
       </div>
@@ -325,7 +316,7 @@ export function TicketPage() {
     validUntil: addDays(QUOTE_SETTINGS.validityDays),
     paymentTerms: '',
     deliveryTerms: '',
-    notes: `Relato do cliente: ${t.customerReport}${t.damages ? `\nAvarias na entrada: ${t.damages}` : ''}`,
+    notes: [t.customerReport && `Relato do cliente: ${t.customerReport}`, t.damages && `Avarias na entrada: ${t.damages}`].filter(Boolean).join('\n'),
     globalDiscountPct: 0,
     items: [],
     photos: t.photos.slice(0, 8),
@@ -412,9 +403,8 @@ export function TicketPage() {
                 ['Cliente', t.customerName],
                 ['Contato', [t.customerPhone, t.customerEmail].filter(Boolean).join(' · ') || '—'],
                 ['Veículo', [formatPlate(t.vehiclePlate), [t.vehicleBrand, t.vehicleModel, t.vehicleYear].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || '—'],
-                ['Condições gerais', t.generalCondition || '—'],
-                ['Avarias', t.damages || '—'],
-                ['Relato do cliente', t.customerReport],
+                // Campos que saíram do formulário: só aparecem em atendimentos antigos que os têm.
+                ...([['Condições gerais', t.generalCondition], ['Avarias', t.damages], ['Relato do cliente', t.customerReport]] as [string, string][]).filter(([, v]) => v),
               ] as [string, string][]
             ).map(([k, v]) => (
               <div key={k}>

@@ -111,7 +111,6 @@ function toTicket(r: Row, purchases: Ticket['purchases']): Ticket {
 function checkChecklist(c: TicketChecklist) {
   if (c.customerName.trim().length < 2) throw new Error('Informe o cliente.');
   if (c.vehiclePlate && !isValidPlate(c.vehiclePlate)) throw new Error('Placa inválida. Use ABC1234 ou ABC1D23.');
-  if (c.customerReport.trim().length < 3) throw new Error('Registre o relato do cliente.');
   const problems = checklistProblems(c);
   if (problems.length) throw new Error(problems.join(' '));
 }
