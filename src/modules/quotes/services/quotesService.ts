@@ -338,15 +338,15 @@ export const quotesService = {
     if (!DEMO_ENABLED) {
       // Conectado: clientes vêm do cadastro em Configurações > Clientes (tabela customers).
       const { data, error } = await supabase
-        .from('customers').select('id, name, email').eq('company_id', companyId).eq('is_active', true).order('name');
+        .from('customers').select('id, name, email, document').eq('company_id', companyId).eq('is_active', true).order('name');
       if (error) throw new Error(error.message);
-      return (data ?? []).map((c) => ({ id: c.id, name: c.name, email: c.email ?? '' }));
+      return (data ?? []).map((c) => ({ id: c.id, name: c.name, email: c.email ?? '', document: c.document }));
     }
     const own = load(companyId).customers;
     // Depois que Configurações > Clientes é aberto, o cadastro de lá passa a valer (só os ativos).
     const raw = localStorage.getItem(customersKey(companyId));
     if (!raw) return own;
-    return (JSON.parse(raw) as CustomerRow[]).filter((c) => c.is_active).map((c) => ({ id: c.id, name: c.name, email: c.email ?? '' }));
+    return (JSON.parse(raw) as CustomerRow[]).filter((c) => c.is_active).map((c) => ({ id: c.id, name: c.name, email: c.email ?? '', document: c.document }));
   },
 };
 

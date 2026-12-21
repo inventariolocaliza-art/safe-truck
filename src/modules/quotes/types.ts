@@ -104,6 +104,7 @@ export interface QuoteCustomer {
   id: string;
   name: string;
   email: string;
+  document?: string;
 }
 
 export const STATUS_LABEL: Record<QuoteStatus, string> = {

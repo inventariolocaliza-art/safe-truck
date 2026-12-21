@@ -15,8 +15,8 @@ import { whatsappUrl } from '@/modules/quotes/approval';
 import { QuotePrint } from '@/modules/quotes/components/QuotePrint';
 import { QUOTE_SETTINGS, addDays, quotesService } from '@/modules/quotes/services/quotesService';
 import { quoteTotals } from '@/modules/quotes/quoteMath';
-import { STATUS_TRANSITIONS, type Quote, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
-import { formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
+import { STATUS_TRANSITIONS, type Quote, type QuoteCustomer, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
+import { formatCpfCnpj, formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 import { purchaseOrdersService } from '@/modules/purchaseOrders/services/purchaseOrdersService';
 
 const toDraft = (q: Quote): QuoteDraft => ({
@@ -44,6 +44,9 @@ const emptyDraft = (): QuoteDraft => ({
   globalDiscountPct: 0,
   items: [],
 });
+
+// Nome + CPF/CNPJ: distingue clientes homônimos na lista (o datalist só mostra o value).
+const customerLabel = (c: QuoteCustomer) => (c.document ? `${c.name} — ${formatCpfCnpj(c.document)}` : c.name);
 
 type Dialog = null | 'send' | 'approve' | 'reject' | 'reopen' | 'cancel' | 'order' | 'link';
 
@@ -79,6 +82,7 @@ export function QuoteEditorPage() {
     queryFn: () => quotesService.listCustomers(companyId),
     enabled: Boolean(companyId),
   });
+  const selectedCustomer = customers.find((c) => c.id === draft?.customerId);
 
   const quote = quoteQuery.data;
   const { data: order, isLoading: orderLoading } = useQuery({
@@ -340,7 +344,7 @@ export function QuoteEditorPage() {
                   list="q-customers"
                   value={draft.customerName}
                   onChange={(e) => {
-                    const c = customers.find((x) => x.name === e.target.value);
+                    const c = customers.find((x) => customerLabel(x) === e.target.value);
                     set(
                       c
                         ? { customerId: c.id, customerName: c.name, customerEmail: c.email }
@@ -352,9 +356,12 @@ export function QuoteEditorPage() {
                 />
                 <datalist id="q-customers">
                   {customers.map((c) => (
-                    <option key={c.id} value={c.name} />
+                    <option key={c.id} value={customerLabel(c)} />
                   ))}
                 </datalist>
+                {selectedCustomer?.document && (
+                  <p className="mt-1 text-xs text-slate-500">CPF/CNPJ: {formatCpfCnpj(selectedCustomer.document)}</p>
+                )}
               </div>
               <div>
                 <label className="erp-label" htmlFor="q-email">E-mail do cliente</label>
