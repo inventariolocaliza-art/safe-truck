@@ -7,6 +7,7 @@ import { NumInput } from '@/modules/quotes/components/NumInput';
 import { localToday } from '@/modules/inventory/services/inventoryService';
 import { displayStatus } from '@/modules/expenses/expenseMath';
 import { hasNativeCamera, pickNativePhoto } from '@/lib/nativeCamera';
+import { useStorageUrl } from '@/lib/storageImage';
 import { CATEGORY_LABEL, STATUS_LABEL, type Expense, type ExpenseCategory, type ExpenseDraft } from '@/modules/expenses/types';
 
 const VARIANT = { pending: 'warning', approved: 'info', rejected: 'danger', paid: 'success' } as const;
@@ -62,6 +63,7 @@ function ReceiptInput({ value, onChange }: { value: string | null; onChange: (v:
     }
   };
 
+  const valueUrl = useStorageUrl(value);
   const openPicker = async () => {
     if (!hasNativeCamera()) return inputRef.current?.click();
     setError(null);
@@ -81,7 +83,7 @@ function ReceiptInput({ value, onChange }: { value: string | null; onChange: (v:
       <input ref={inputRef} id="exp-receipt" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
       {value ? (
         <div className="relative inline-block">
-          <img src={value} alt="Comprovante" className="max-h-48 rounded-lg border border-slate-200 dark:border-slate-700" />
+          <img src={valueUrl} alt="Comprovante" className="max-h-48 rounded-lg border border-slate-200 dark:border-slate-700" />
           <button
             type="button"
             onClick={() => onChange(null)}
@@ -159,10 +161,11 @@ function ExpenseForm({ draft: initial, editing, requireReceipt, limitWarning, pe
 }
 
 export function ReceiptModal({ expense, onClose }: { expense: Expense | null; onClose: () => void }) {
+  const receiptUrl = useStorageUrl(expense?.receipt);
   return (
     <Modal open={Boolean(expense)} onClose={onClose} title="Comprovante" description={expense ? `${expense.userName} · ${expense.description}` : ''} maxWidthClass="max-w-2xl">
       {expense?.receipt ? (
-        <img src={expense.receipt} alt={`Comprovante de ${expense.userName}`} className="mx-auto max-h-[70vh] rounded-lg" />
+        <img src={receiptUrl} alt={`Comprovante de ${expense.userName}`} className="mx-auto max-h-[70vh] rounded-lg" />
       ) : (
         <div className="flex flex-col items-center gap-2 py-10 text-sm text-slate-500">
           <ImageOff className="h-8 w-8" />

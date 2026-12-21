@@ -82,8 +82,8 @@ export function ClientApprovalPage() {
   }
 
   const { quote, companyId } = data;
-  // shortcut: nome e logo vêm das empresas de demonstração; com o Supabase vêm da função get_quote_for_approval.
-  const company = loadDemoMemberships().find((m) => m.company_id === companyId)?.company;
+  // Com o banco, nome e logo vêm da função get_quote_for_approval; no modo demonstração, das empresas de exemplo.
+  const company = data.company ?? loadDemoMemberships().find((m) => m.company_id === companyId)?.company;
   const brand = { name: company?.trade_name ?? 'Proposta comercial', logo: getCompanyLogo(company).src };
   const response = quote.clientResponse;
 

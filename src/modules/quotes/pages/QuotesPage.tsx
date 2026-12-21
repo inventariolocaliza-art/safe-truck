@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Loader2, Plus, Search } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, CloudUpload, Loader2, Plus, Search } from 'lucide-react';
 import { useCompany } from '@/contexts/CompanyContext';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { CatalogTab, MarginText } from '@/modules/quotes/components/CatalogTab';
@@ -43,8 +43,32 @@ export function QuotesPage() {
 
   const count = (f: Filter) => quotes.filter((q) => matches(q, f)).length;
 
+  // Orçamentos feitos antes de o app gravar no banco ficaram só neste aparelho.
+  const qc = useQueryClient();
+  const [localCount, setLocalCount] = useState(() => (companyId ? quotesService.localCount(companyId) : 0));
+  const upload = useMutation({
+    mutationFn: () => quotesService.importLocal(companyId),
+    onSettled: () => {
+      setLocalCount(quotesService.localCount(companyId));
+      void qc.invalidateQueries({ queryKey: ['quotes', companyId] });
+    },
+  });
+
   return (
     <div className="space-y-5">
+      {localCount > 0 && hasPermission('quotes', 'create') && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <p>
+            {localCount === 1 ? 'Há 1 orçamento salvo só neste aparelho.' : `Há ${localCount} orçamentos salvos só neste aparelho.`} Envie ao sistema para aparecer
+            na web e no app.
+            {upload.error && <span className="mt-1 block text-red-700">{upload.error.message}</span>}
+          </p>
+          <button type="button" onClick={() => upload.mutate()} disabled={upload.isPending} className="erp-btn-primary">
+            {upload.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CloudUpload className="h-4 w-4" />}
+            Enviar orçamentos deste aparelho
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Orçamentos</h1>

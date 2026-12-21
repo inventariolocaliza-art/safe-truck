@@ -2,9 +2,20 @@ import { useRef, useState } from 'react';
 import { Camera, Loader2, X } from 'lucide-react';
 import { compressImage } from '@/modules/expenses/components/ExpenseParts';
 import { hasNativeCamera, pickNativePhoto } from '@/lib/nativeCamera';
+import { useStorageUrl } from '@/lib/storageImage';
 
-// shortcut: fotos ficam no localStorage junto do orçamento (~80 KB cada); mover para o Storage quando orçamentos forem para o banco.
+// Fotos novas chegam como data URL; ao salvar no banco viram caminhos no bucket "receipts".
 const MAX_PHOTOS = 8;
+
+function PhotoTile({ src, n }: { src: string; n: number }) {
+  const url = useStorageUrl(src);
+  if (!url) return <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-slate-400" /></div>;
+  return (
+    <a href={url} target="_blank" rel="noreferrer">
+      <img src={url} alt={`Foto ${n}`} className="h-full w-full object-cover" />
+    </a>
+  );
+}
 
 /** Grade de fotos: o quadrante "+" abre câmera ou galeria (sem `capture`, o celular oferece as duas). */
 export function QuotePhotos({ photos, editable, onChange }: { photos: string[]; editable: boolean; onChange: (photos: string[]) => void }) {
@@ -52,9 +63,7 @@ export function QuotePhotos({ photos, editable, onChange }: { photos: string[]; 
       <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {photos.map((src, i) => (
           <div key={i} className="relative aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
-            <a href={src} target="_blank" rel="noreferrer">
-              <img src={src} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
-            </a>
+            <PhotoTile src={src} n={i + 1} />
             {editable && (
               <button
                 type="button"

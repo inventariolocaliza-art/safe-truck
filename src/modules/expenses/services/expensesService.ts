@@ -1,14 +1,16 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_ENABLED } from '@/lib/demoAuth';
+import { supabase } from '@/lib/supabase';
+import { uploadPhoto } from '@/lib/storageImage';
 import { localToday } from '@/modules/inventory/services/inventoryService';
 import { financialService } from '@/modules/financial/services/financialService';
 import { settingsService } from '@/modules/settings/services/settingsService';
 import { CATEGORY_LABEL, type Expense, type ExpenseDraft } from '@/modules/expenses/types';
 
 /**
- * shortcut: despesas no localStorage do navegador (por empresa) enquanto o banco não está conectado,
- * como nos outros módulos; fotos em data URL (~80 KB cada), então o navegador comporta poucas centenas.
- * Ao conectar o Supabase, trocar o corpo destas funções pela tabela employee_expenses (0010) e as fotos
- * pelo bucket "receipts" — as assinaturas já são as que as telas usam.
+ * Modo demonstração: despesas no localStorage do navegador (fotos em data URL).
+ * Conectado: tabela employee_expenses (0010) e fotos no bucket "receipts"; aprovação e reprovação
+ * pelas funções do banco, que também geram o título a pagar no Financeiro.
  */
 
 export interface Actor {
@@ -65,7 +67,7 @@ async function clean(companyId: string, d: ExpenseDraft): Promise<ExpenseDraft> 
 
 /* ---------- API ---------- */
 
-export const expensesService = {
+const localExpenses = {
   /** Todas as despesas da empresa, mais recentes primeiro, com a data do reembolso vinda do Financeiro. */
   async list(companyId: string): Promise<Expense[]> {
     const rows = load(companyId);
@@ -162,6 +164,89 @@ export const expensesService = {
     return e;
   },
 };
+
+/* ---------- Banco (Supabase) ---------- */
+
+// employee_expenses não está nos tipos gerados (database.types.ts).
+const db = supabase as unknown as SupabaseClient;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+
+const fromRow = (r: Row): Expense => ({
+  id: r.id,
+  userId: r.user_id,
+  userName: r.user_name,
+  date: r.expense_date,
+  category: r.category,
+  amount: Number(r.amount),
+  description: r.description,
+  trip: r.trip,
+  receipt: r.receipt_path,
+  status: r.status,
+  decidedBy: r.decided_by_name,
+  decidedAt: r.decided_at,
+  rejectReason: r.reject_reason,
+  financeEntryId: null,
+  paidAt: r.paid_at,
+  createdAt: r.created_at,
+});
+
+async function fetchOne(id: string): Promise<Expense> {
+  const { data, error } = await db.from('employee_expenses').select('*').eq('id', id).single();
+  if (error) throw new Error(error.message);
+  return fromRow(data);
+}
+
+const dbExpenses: typeof localExpenses = {
+  async list(companyId) {
+    const { data, error } = await db
+      .from('employee_expenses').select('*').eq('company_id', companyId)
+      .order('expense_date', { ascending: false }).order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as Row[]).map(fromRow);
+  },
+
+  async save(companyId, raw, user, id) {
+    const draft = await clean(companyId, raw);
+    // O banco só aceita comprovante na pasta do próprio funcionário (trigger employee_expenses_guard).
+    const receipt = draft.receipt ? await uploadPhoto(draft.receipt, `${companyId}/expenses/${user.id}`) : null;
+    const row = {
+      expense_date: draft.date,
+      category: draft.category,
+      amount: draft.amount,
+      description: draft.description,
+      trip: draft.trip,
+      receipt_path: receipt,
+    };
+    const query = id
+      ? db.from('employee_expenses').update(row).eq('id', id)
+      : db.from('employee_expenses').insert({ ...row, company_id: companyId, user_id: user.id, user_name: user.name });
+    const { data, error } = await query.select().single();
+    if (error) throw new Error(error.message);
+    return fromRow(data);
+  },
+
+  async remove(_companyId, id) {
+    const { error, count } = await db.from('employee_expenses').delete({ count: 'exact' }).eq('id', id);
+    if (error) throw new Error(error.message);
+    if (!count) throw new Error('Só quem lançou a despesa pode excluí-la, enquanto aguarda aprovação.');
+  },
+
+  async approve(_companyId, id) {
+    const { error } = await db.rpc('approve_employee_expense', { p_expense_id: id });
+    if (error) throw new Error(error.message);
+    return fetchOne(id);
+  },
+
+  async reject(_companyId, id, _approver, reason) {
+    if (!reason.trim()) throw new Error('Informe o motivo da reprovação.');
+    const { error } = await db.rpc('reject_employee_expense', { p_expense_id: id, p_reason: reason.trim() });
+    if (error) throw new Error(error.message);
+    return fetchOne(id);
+  },
+};
+
+export const expensesService: typeof localExpenses = DEMO_ENABLED ? localExpenses : dbExpenses;
 
 /* ---------- Dados de exemplo (mesmos usuários de Configurações > Usuários no modo demo) ---------- */
 

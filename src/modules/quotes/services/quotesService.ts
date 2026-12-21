@@ -1,4 +1,6 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
+import { uploadPhoto } from '@/lib/storageImage';
 import { formatPlate, isValidPlate, normalizePlate } from '@/modules/fleet/services/fleetService';
 import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { quoteTotals, round2 } from '@/modules/quotes/quoteMath';
@@ -18,9 +20,8 @@ import {
 } from '@/modules/quotes/types';
 
 /**
- * shortcut: dados guardados no localStorage do navegador (por empresa) enquanto o banco não está
- * conectado. Ao conectar o Supabase, trocar o corpo destas funções por consultas às tabelas da
- * migração 0003_quotes.sql — a assinatura (async, mesmos tipos) já é a que as telas usam.
+ * Dois armazenamentos com a mesma API: no modo demonstração (sem Supabase) tudo fica no localStorage
+ * do navegador; conectado, nas tabelas do schema safetruck (migrações 0003, 0006, 0008 e 0013).
  */
 
 export const QUOTE_SETTINGS = { minMarginPct: 20, validityDays: 15 };
@@ -155,9 +156,24 @@ const cleanDraft = (d: QuoteDraft): QuoteDraft => ({
   })),
 });
 
-/* ---------- API ---------- */
+function statusSummary(from: QuoteStatus, to: QuoteStatus) {
+  if (to === 'sent') return 'Enviado ao cliente para aprovação';
+  if (to === 'draft') return 'Reaberto para revisão';
+  return `Status: ${STATUS_LABEL[from]} → ${STATUS_LABEL[to]}`;
+}
 
-export const quotesService = {
+function checkTransition(from: QuoteStatus, to: QuoteStatus, note?: string) {
+  if (!STATUS_TRANSITIONS[from].includes(to)) {
+    throw new Error(`Não é possível passar de "${STATUS_LABEL[from]}" para "${STATUS_LABEL[to]}".`);
+  }
+  if (to === 'rejected' && !note?.trim()) throw new Error('Informe o motivo da reprovação.');
+}
+
+type ApprovalView = { companyId: string; quote: Quote; company?: { trade_name: string; legal_name: string; logo_url: string | null } };
+
+/* ---------- API local (modo demonstração) ---------- */
+
+const localQuotes = {
   async listQuotes(companyId: string): Promise<Quote[]> {
     return [...load(companyId).quotes].sort((a, b) => b.number.localeCompare(a.number));
   },
@@ -216,10 +232,7 @@ export const quotesService = {
     const store = load(companyId);
     const quote = store.quotes.find((q) => q.id === id);
     if (!quote) throw new Error('Orçamento não encontrado.');
-    if (!STATUS_TRANSITIONS[quote.status].includes(to)) {
-      throw new Error(`Não é possível passar de "${STATUS_LABEL[quote.status]}" para "${STATUS_LABEL[to]}".`);
-    }
-    if (to === 'rejected' && !note?.trim()) throw new Error('Informe o motivo da reprovação.');
+    checkTransition(quote.status, to, note);
 
     const from = quote.status;
     const now = nowIso();
@@ -236,12 +249,7 @@ export const quotesService = {
     // Decisão manual ou cancelamento invalida o link; reabrir apaga link e resposta anteriores.
     if (to === 'draft') quote.approvalLink = null;
     else if (to !== 'sent' && quote.approvalLink && !quote.approvalLink.usedAt) quote.approvalLink = { ...quote.approvalLink, usedAt: now };
-    const summary =
-      to === 'sent'
-        ? 'Enviado ao cliente para aprovação'
-        : to === 'draft'
-          ? 'Reaberto para revisão'
-          : `Status: ${STATUS_LABEL[from]} → ${STATUS_LABEL[to]}`;
+    const summary = statusSummary(from, to);
     quote.history.push(entry(userName, to === 'sent' ? 'sent' : 'status', summary, note?.trim() ? [note.trim()] : []));
     persist(companyId, store);
     return quote;
@@ -263,7 +271,7 @@ export const quotesService = {
   },
 
   /** Página pública: encontra o orçamento pelo token (sem login). */
-  async getByApprovalToken(token: string): Promise<{ companyId: string; quote: Quote }> {
+  async getByApprovalToken(token: string): Promise<ApprovalView> {
     // shortcut: no modo demonstração procura nos dados deste navegador; com o Supabase vira a função get_quote_for_approval.
     for (const key of Object.keys(localStorage).filter((k) => k.startsWith('elevatruck-demo-quotes:'))) {
       const companyId = key.slice('elevatruck-demo-quotes:'.length);
@@ -365,7 +373,369 @@ export const quotesService = {
     if (!raw) return own;
     return (JSON.parse(raw) as CustomerRow[]).filter((c) => c.is_active).map((c) => ({ id: c.id, name: c.name, email: c.email ?? '', document: c.document }));
   },
+
+  /** Orçamentos guardados só neste aparelho (antes de irem para o banco). */
+  localCount(companyId: string): number {
+    const raw = localStorage.getItem(storageKey(companyId));
+    return raw ? (JSON.parse(raw) as Store).quotes.length : 0;
+  },
+
+  async importLocal(_companyId: string): Promise<number> {
+    return 0;
+  },
 };
+
+/* ---------- API no banco (Supabase) ---------- */
+
+// As tabelas de orçamento não estão nos tipos gerados (database.types.ts): cliente sem tipos aqui.
+const db = supabase as unknown as SupabaseClient;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+const fail = (error: { message: string } | null) => {
+  if (error) throw new Error(error.message);
+};
+const isUuid = (v: string | null) => !!v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+/** bytea chega do PostgREST como "\\x89504e…". */
+function hexToDataUrl(hex: string | null, mime: string) {
+  if (!hex) return null;
+  const h = hex.startsWith('\\x') ? hex.slice(2) : hex;
+  let bin = '';
+  for (let i = 0; i < h.length; i += 2) bin += String.fromCharCode(parseInt(h.slice(i, i + 2), 16));
+  return `data:${mime};base64,${btoa(bin)}`;
+}
+
+const itemFromRow = (r: Row): QuoteItem => ({
+  id: r.id,
+  catalogItemId: r.catalog_item_id,
+  kind: r.kind,
+  description: r.description,
+  unit: r.unit,
+  quantity: Number(r.quantity),
+  unitCost: Number(r.unit_cost),
+  unitPrice: Number(r.unit_price),
+  discountPct: Number(r.discount_pct),
+});
+
+const catalogFromRow = (r: Row): CatalogItem => ({
+  id: r.id,
+  code: r.code,
+  name: r.name,
+  kind: r.kind,
+  unit: r.unit,
+  unitCost: Number(r.unit_cost),
+  unitPrice: Number(r.unit_price),
+  isActive: r.is_active,
+  updatedAt: r.updated_at,
+});
+
+function quoteFromRow(r: Row, names: Map<string, string>): Quote {
+  return {
+    id: r.id,
+    number: r.number,
+    customerId: r.customer_id,
+    customerName: r.customer_name,
+    customerEmail: r.customer_email ?? '',
+    title: r.title,
+    plate: r.plate || undefined,
+    validUntil: r.valid_until,
+    paymentTerms: r.payment_terms,
+    deliveryTerms: r.delivery_terms,
+    notes: r.notes,
+    globalDiscountPct: Number(r.global_discount_pct),
+    items: ((r.quote_items ?? []) as Row[]).sort((a, b) => a.position - b.position).map(itemFromRow),
+    photos: r.photo_paths ?? [],
+    status: r.status,
+    rejectionReason: r.rejection_reason,
+    sentAt: r.sent_at,
+    decidedAt: r.decided_at,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    createdBy: names.get(r.created_by) ?? '—',
+    history: ((r.quote_events ?? []) as Row[])
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((e) => ({
+        id: e.id,
+        at: e.created_at,
+        // Sem usuário: gravado pela resposta do cliente no link público.
+        userName: e.user_id ? (names.get(e.user_id) ?? 'Usuário') : 'Cliente',
+        action: e.action,
+        summary: e.summary,
+        details: e.details ?? [],
+      })),
+    approvalLink: r.approval_token
+      ? { token: r.approval_token, createdAt: r.updated_at, expiresAt: r.approval_expires_at, usedAt: r.approval_used_at }
+      : null,
+    clientResponse: null,
+  };
+}
+
+async function profileNames(ids: Array<string | null>) {
+  const unique = [...new Set(ids.filter(Boolean))] as string[];
+  if (!unique.length) return new Map<string, string>();
+  // Sem permissão para ver algum perfil: fica "Usuário" no histórico, sem quebrar a tela.
+  const { data } = await db.from('profiles').select('id, full_name').in('id', unique);
+  return new Map(((data ?? []) as Row[]).map((p) => [p.id as string, p.full_name as string]));
+}
+
+async function addEvent(companyId: string, quoteId: string, action: QuoteHistoryEntry['action'], summary: string, details: string[] = []) {
+  fail((await db.from('quote_events').insert({ quote_id: quoteId, company_id: companyId, action, summary, details })).error);
+}
+
+const itemRows = (companyId: string, quoteId: string, items: QuoteItem[]) =>
+  items.map((i, position) => ({
+    id: i.id,
+    quote_id: quoteId,
+    company_id: companyId,
+    catalog_item_id: i.catalogItemId,
+    position,
+    kind: i.kind,
+    description: i.description,
+    unit: i.unit,
+    quantity: i.quantity,
+    unit_cost: i.unitCost,
+    unit_price: i.unitPrice,
+    discount_pct: i.discountPct,
+  }));
+
+const dbQuotes: typeof localQuotes = {
+  async listQuotes(companyId) {
+    const { data, error } = await db.from('quotes').select('*, quote_items(*)').eq('company_id', companyId).order('number', { ascending: false });
+    fail(error);
+    const rows = (data ?? []) as Row[];
+    const names = await profileNames(rows.map((r) => r.created_by));
+    return rows.map((r) => quoteFromRow(r, names));
+  },
+
+  async getQuote(companyId, id) {
+    const { data: r, error } = await db.from('quotes').select('*, quote_items(*), quote_events(*)').eq('company_id', companyId).eq('id', id).maybeSingle();
+    fail(error);
+    if (!r) throw new Error('Orçamento não encontrado.');
+    const names = await profileNames([r.created_by, ...((r.quote_events ?? []) as Row[]).map((e) => e.user_id)]);
+    const quote = quoteFromRow(r, names);
+    const { data: resp } = await db
+      .from('quote_client_responses').select('*').eq('quote_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    // Resposta de um envio anterior (antes de reabrir) não vale para o envio atual.
+    if (resp && quote.sentAt && resp.created_at >= quote.sentAt) {
+      quote.clientResponse = {
+        decision: resp.decision,
+        signerName: resp.signer_name,
+        signerCpf: resp.signer_cpf ?? '',
+        selfie: hexToDataUrl(resp.selfie_jpeg, 'image/jpeg'),
+        signature: hexToDataUrl(resp.signature_png, 'image/png'),
+        note: resp.note,
+        consentText: resp.consent_text ?? '',
+        at: resp.created_at,
+        userAgent: resp.user_agent,
+      };
+    }
+    return quote;
+  },
+
+  async saveQuote(companyId, rawDraft, _userName, id) {
+    const draft = cleanDraft(rawDraft);
+    validateDraft(draft);
+    const before = id ? await dbQuotes.getQuote(companyId, id) : null;
+    if (before && before.status !== 'draft') throw new Error('Só é possível editar orçamentos em rascunho. Reabra para revisão.');
+    const quoteId = id ?? uid();
+    // shortcut: fotos removidas continuam no bucket (apagar exige settings:delete); limpar com rotina no servidor se o espaço pesar.
+    const photos = await Promise.all((draft.photos ?? []).map((p) => uploadPhoto(p, `${companyId}/quotes/${quoteId}`)));
+    const saved = { ...draft, photos };
+    const fields = {
+      customer_id: saved.customerId,
+      customer_name: saved.customerName,
+      customer_email: saved.customerEmail || null,
+      title: saved.title,
+      plate: saved.plate ?? '',
+      valid_until: saved.validUntil,
+      payment_terms: saved.paymentTerms,
+      delivery_terms: saved.deliveryTerms,
+      notes: saved.notes,
+      global_discount_pct: saved.globalDiscountPct,
+      photo_paths: photos,
+    };
+
+    if (!before) {
+      // number vazio: o trigger quotes_assign_number gera o ORC- da empresa.
+      fail((await db.from('quotes').insert({ id: quoteId, company_id: companyId, number: '', ...fields })).error);
+      const { error } = await db.from('quote_items').insert(itemRows(companyId, quoteId, saved.items));
+      if (error) {
+        await db.from('quotes').delete().eq('id', quoteId);
+        throw new Error(error.message);
+      }
+      await addEvent(companyId, quoteId, 'created', 'Orçamento criado', [`Total: ${brl(quoteTotals(saved.items, saved.globalDiscountPct).total)}`]);
+      return dbQuotes.getQuote(companyId, quoteId);
+    }
+
+    const changes = describeChanges(before, saved);
+    if (changes.length === 0) return before;
+    fail((await db.from('quotes').update(fields).eq('id', quoteId)).error);
+    fail((await db.from('quote_items').upsert(itemRows(companyId, quoteId, saved.items))).error);
+    const keep = new Set(saved.items.map((i) => i.id));
+    const removed = before.items.filter((i) => !keep.has(i.id)).map((i) => i.id);
+    if (removed.length) fail((await db.from('quote_items').delete().in('id', removed)).error);
+    await addEvent(companyId, quoteId, 'updated', 'Orçamento alterado', changes);
+    return dbQuotes.getQuote(companyId, quoteId);
+  },
+
+  async changeStatus(companyId, id, to, _userName, note) {
+    const quote = await dbQuotes.getQuote(companyId, id);
+    checkTransition(quote.status, to, note);
+    // Datas de envio/decisão e o link de aprovação são acertados pelo trigger quotes_guard_update.
+    const patch: Row = { status: to };
+    if (to === 'rejected') patch.rejection_reason = note!.trim();
+    fail((await db.from('quotes').update(patch).eq('id', id)).error);
+    await addEvent(companyId, id, to === 'sent' ? 'sent' : 'status', statusSummary(quote.status, to), note?.trim() ? [note.trim()] : []);
+    return dbQuotes.getQuote(companyId, id);
+  },
+
+  async createApprovalLink(companyId, id) {
+    fail((await db.rpc('create_quote_approval_link', { p_quote_id: id })).error);
+    return dbQuotes.getQuote(companyId, id);
+  },
+
+  /** Página pública: a função get_quote_for_approval só devolve o que o cliente pode ver. */
+  async getByApprovalToken(token) {
+    const { data, error } = await db.rpc('get_quote_for_approval', { p_token: token });
+    if (error || !data) throw new Error('Link inválido.');
+    const d = data as Row;
+    const q = (d.quote ?? {}) as Row;
+    const resp = d.response as Row | null;
+    const quote: Quote = {
+      id: '',
+      number: q.number ?? '',
+      customerId: null,
+      customerName: q.customer_name ?? '',
+      customerEmail: '',
+      title: q.title ?? '',
+      validUntil: q.valid_until ?? '',
+      paymentTerms: q.payment_terms ?? '',
+      deliveryTerms: q.delivery_terms ?? '',
+      notes: q.notes ?? '',
+      globalDiscountPct: Number(q.global_discount_pct ?? 0),
+      items: ((q.items ?? []) as Row[]).map((i, n) => ({
+        id: String(n),
+        catalogItemId: null,
+        kind: 'service',
+        description: i.description,
+        unit: i.unit,
+        quantity: Number(i.quantity),
+        unitCost: 0,
+        unitPrice: Number(i.unit_price),
+        discountPct: Number(i.discount_pct),
+      })),
+      status: d.state === 'closed' ? (resp?.decision ?? 'cancelled') : 'sent',
+      rejectionReason: null,
+      sentAt: null,
+      decidedAt: null,
+      createdAt: '',
+      updatedAt: '',
+      createdBy: '',
+      history: [],
+      approvalLink: {
+        token,
+        createdAt: '',
+        expiresAt: d.state === 'expired' ? new Date(0).toISOString() : '9999-12-31T00:00:00.000Z',
+        usedAt: d.state === 'closed' ? (resp?.created_at ?? nowIso()) : null,
+      },
+      clientResponse: resp
+        ? { decision: resp.decision, signerName: resp.signer_name, signerCpf: '', selfie: null, note: '', consentText: '', at: resp.created_at, userAgent: '' }
+        : null,
+    };
+    return { companyId: '', quote, company: d.company ? { legal_name: '', ...d.company } : undefined };
+  },
+
+  async respondByToken(token, input, userAgent) {
+    const problem = validateClientResponse(input);
+    if (problem) throw new Error(problem);
+    const { error } = await db.rpc('respond_quote_approval', {
+      p_token: token,
+      p_decision: input.decision,
+      p_signer_name: input.signerName,
+      p_signer_cpf: input.signerCpf,
+      p_note: input.note,
+      p_selfie_base64: input.selfie,
+      p_signature_base64: input.signature,
+      p_consent: input.consent,
+      p_user_agent: userAgent,
+    });
+    fail(error);
+    return (await dbQuotes.getByApprovalToken(token)).quote;
+  },
+
+  async recordEvent(companyId, id, _userName, summary, details = []) {
+    await addEvent(companyId, id, 'order', summary, details);
+  },
+
+  async listCatalog(companyId) {
+    const { data, error } = await db.from('catalog_items').select('*').eq('company_id', companyId).order('name');
+    fail(error);
+    return ((data ?? []) as Row[]).map(catalogFromRow);
+  },
+
+  async saveCatalogItem(companyId, item) {
+    const row = {
+      company_id: companyId,
+      code: item.code.trim().toUpperCase(),
+      name: item.name.trim(),
+      kind: item.kind,
+      unit: item.unit.trim(),
+      unit_cost: round2(item.unitCost),
+      unit_price: round2(item.unitPrice),
+      is_active: item.isActive,
+    };
+    const query = item.id ? db.from('catalog_items').update(row).eq('id', item.id) : db.from('catalog_items').insert(row);
+    const { data, error } = await query.select().single();
+    if (error) throw new Error(error.code === '23505' ? `Já existe um item com o código ${row.code}.` : error.message);
+    return catalogFromRow(data);
+  },
+
+  listCustomers: localQuotes.listCustomers,
+  localCount: localQuotes.localCount,
+
+  /** Envia ao banco os orçamentos que ficaram salvos só neste aparelho e os tira daqui. */
+  async importLocal(companyId) {
+    const raw = localStorage.getItem(storageKey(companyId));
+    if (!raw) return 0;
+    const store = JSON.parse(raw) as Store;
+    let done = 0;
+    for (const local of [...store.quotes]) {
+      const { data: exists } = await db.from('quotes').select('id').eq('company_id', companyId).eq('imported_from', local.id).maybeSingle();
+      if (!exists) {
+        const saved = await dbQuotes.saveQuote(companyId, {
+          customerId: isUuid(local.customerId) ? local.customerId : null,
+          customerName: local.customerName,
+          customerEmail: local.customerEmail,
+          title: local.title,
+          plate: local.plate,
+          validUntil: local.validUntil,
+          paymentTerms: local.paymentTerms,
+          deliveryTerms: local.deliveryTerms,
+          notes: local.notes,
+          globalDiscountPct: local.globalDiscountPct,
+          // Catálogo do aparelho não existe no banco: itens entram sem vínculo, com os mesmos valores.
+          items: local.items.map((i) => ({ ...i, id: uid(), catalogItemId: null })),
+          photos: local.photos ?? [],
+        }, '');
+        fail((await db.from('quotes').update({ imported_from: local.id }).eq('id', saved.id)).error);
+        const details = local.history.map((h) => `${new Date(h.at).toLocaleString('pt-BR')} · ${h.userName}: ${h.summary}`);
+        if (local.clientResponse) details.push(`Resposta do cliente no aparelho: ${local.clientResponse.signerName} em ${new Date(local.clientResponse.at).toLocaleString('pt-BR')}`);
+        await addEvent(companyId, saved.id, 'updated', `Enviado do aparelho para o banco (era ${local.number})`, details);
+        // Leva ao mesmo status que tinha no aparelho, passando pelas transições permitidas.
+        const path: Record<QuoteStatus, QuoteStatus[]> = { draft: [], sent: ['sent'], approved: ['sent', 'approved'], rejected: ['sent', 'rejected'], cancelled: ['cancelled'] };
+        for (const to of path[local.status]) {
+          await dbQuotes.changeStatus(companyId, saved.id, to, '', to === 'rejected' ? local.rejectionReason || 'Reprovado' : undefined);
+        }
+      }
+      store.quotes = store.quotes.filter((x) => x.id !== local.id);
+      persist(companyId, store);
+      done += 1;
+    }
+    return done;
+  },
+};
+
+export const quotesService: typeof localQuotes = DEMO_ENABLED ? localQuotes : dbQuotes;
 
 /** Item de orçamento a partir de um item do catálogo (preço e custo copiados na hora). */
 export const itemFromCatalog = (c: CatalogItem): QuoteItem => ({
