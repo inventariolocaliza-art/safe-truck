@@ -93,3 +93,9 @@ BEGIN
   );
 END;
 $function$;
+
+-- A regra da tabela (0006) ainda exigia a foto: sem ela a aprovação pelo link falhava.
+ALTER TABLE public.quote_client_responses DROP CONSTRAINT IF EXISTS ck_quote_client_responses_approved;
+ALTER TABLE public.quote_client_responses ADD CONSTRAINT ck_quote_client_responses_approved CHECK (
+  decision <> 'approved' OR (signer_cpf IS NOT NULL AND consent_text IS NOT NULL)
+);
