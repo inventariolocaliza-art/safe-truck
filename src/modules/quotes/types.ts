@@ -44,6 +44,8 @@ export interface Quote {
   title: string;
   /** Placa do veículo do orçamento, normalizada (ABC1D23). Ausente em orçamentos antigos. */
   plate?: string;
+  /** Número do pedido de compra do cliente (ex.: pedido Localiza), que vai no corpo da NF. */
+  clientOrder?: string;
   /** AAAA-MM-DD */
   validUntil: string;
   paymentTerms: string;
@@ -97,6 +99,7 @@ export type QuoteDraft = Pick<
   | 'customerEmail'
   | 'title'
   | 'plate'
+  | 'clientOrder'
   | 'validUntil'
   | 'paymentTerms'
   | 'deliveryTerms'
@@ -129,5 +132,9 @@ export const STATUS_TRANSITIONS: Record<QuoteStatus, QuoteStatus[]> = {
   approved: [],
   cancelled: [],
 };
+
+/** Com pedido de compra do cliente (ex.: Localiza), o rascunho pode ser aprovado direto, sem enviar ao cliente. */
+export const canTransition = (from: QuoteStatus, to: QuoteStatus, clientOrder?: string) =>
+  STATUS_TRANSITIONS[from].includes(to) || (from === 'draft' && to === 'approved' && !!clientOrder?.trim());
 
 export const KIND_LABEL: Record<ItemKind, string> = { product: 'Produto', service: 'Serviço' };

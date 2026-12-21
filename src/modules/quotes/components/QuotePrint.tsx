@@ -71,6 +71,7 @@ export function QuotePrint({
 
         {draft.title && <h1 className="mt-7 text-[15px] font-bold text-slate-900">{draft.title}</h1>}
         {draft.plate && <p className="mt-1 text-[12px] text-slate-700">Placa: <span className="font-mono font-semibold">{formatPlate(draft.plate)}</span></p>}
+        {draft.clientOrder && <p className="mt-1 text-[12px] text-slate-700">Pedido do cliente: <span className="font-mono font-semibold">{draft.clientOrder}</span></p>}
 
         {/* Itens */}
         <table className="mt-3 w-full border-collapse">

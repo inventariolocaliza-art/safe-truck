@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Ban, CheckCircle2, ClipboardList, Info, Link2, Loader2, Printer, RotateCcw, Save, Send, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,7 +16,7 @@ import { QuotePrint } from '@/modules/quotes/components/QuotePrint';
 import { QuotePhotos } from '@/modules/quotes/components/QuotePhotos';
 import { QUOTE_SETTINGS, addDays, quotesService } from '@/modules/quotes/services/quotesService';
 import { quoteTotals } from '@/modules/quotes/quoteMath';
-import { STATUS_TRANSITIONS, type Quote, type QuoteCustomer, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
+import { canTransition, type Quote, type QuoteCustomer, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
 import { formatCpfCnpj, formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 import { purchaseOrdersService } from '@/modules/purchaseOrders/services/purchaseOrdersService';
 import { formatPlate, isValidPlate } from '@/modules/fleet/services/fleetService';
@@ -27,6 +27,7 @@ const toDraft = (q: Quote): QuoteDraft => ({
   customerEmail: q.customerEmail,
   title: q.title,
   plate: q.plate ?? '',
+  clientOrder: q.clientOrder ?? '',
   validUntil: q.validUntil,
   paymentTerms: q.paymentTerms,
   deliveryTerms: q.deliveryTerms,
@@ -42,6 +43,7 @@ const emptyDraft = (): QuoteDraft => ({
   customerEmail: '',
   title: '',
   plate: '',
+  clientOrder: '',
   validUntil: addDays(QUOTE_SETTINGS.validityDays),
   paymentTerms: '28 dias após emissão da nota',
   deliveryTerms: '',
@@ -95,13 +97,15 @@ export function QuoteEditorPage() {
     queryFn: () => purchaseOrdersService.getActiveByQuote(companyId, id!),
     enabled: Boolean(companyId && id) && quote?.status === 'approved',
   });
-  const [draft, setDraft] = useState<QuoteDraft | null>(isNew ? emptyDraft() : null);
+  // Orçamento novo vindo da importação de pedido (QuotesPage) já chega preenchido.
+  const imported = (useLocation().state as { draft?: QuoteDraft } | null)?.draft;
+  const [draft, setDraft] = useState<QuoteDraft | null>(isNew ? (imported ?? emptyDraft()) : null);
   const selectedCustomer = customers.find((c) => c.id === draft?.customerId);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [linkSend, setLinkSend] = useState<{ href: string; channel: SendChannel } | null>(null);
 
   useEffect(() => {
-    if (isNew) setDraft(emptyDraft());
+    if (isNew) setDraft(imported ?? emptyDraft());
     else if (quote) setDraft(toDraft(quote));
   }, [isNew, quote]);
 
@@ -109,7 +113,7 @@ export function QuoteEditorPage() {
   const status: QuoteStatus = quote?.status ?? 'draft';
   const editable = status === 'draft' && hasPermission('quotes', isNew ? 'create' : 'update');
   const dirty = Boolean(draft) && (isNew ? true : quote ? JSON.stringify(toDraft(quote)) !== JSON.stringify(draft) : false);
-  const can = (to: QuoteStatus) => !isNew && STATUS_TRANSITIONS[status].includes(to);
+  const can = (to: QuoteStatus) => !isNew && canTransition(status, to, quote?.clientOrder);
 
   // Aviso ao fechar a aba com alterações não salvas.
   useEffect(() => {
@@ -283,6 +287,12 @@ export function QuoteEditorPage() {
               Salvar
             </button>
           )}
+          {status === 'draft' && can('approved') && hasPermission('quotes', 'approve') && (
+            <button type="button" onClick={() => setDialog('approve')} disabled={busy || dirty} title={dirty ? 'Salve as alterações antes de aprovar.' : undefined} className="erp-btn-primary bg-emerald-600 hover:bg-emerald-700">
+              <CheckCircle2 className="h-4 w-4" />
+              Aprovado pelo pedido
+            </button>
+          )}
           {editable && !isNew && (
             <button type="button" onClick={() => setDialog('send')} disabled={busy || draft.items.length === 0} className="erp-btn-primary">
               <Send className="h-4 w-4" />
@@ -399,6 +409,16 @@ export function QuoteEditorPage() {
                 )}
               </div>
               <div>
+                <label className="erp-label" htmlFor="q-order">Pedido do cliente</label>
+                <input
+                  id="q-order"
+                  value={draft.clientOrder ?? ''}
+                  onChange={(e) => set({ clientOrder: e.target.value })}
+                  placeholder="Nº do pedido de compra"
+                  className="erp-input font-mono"
+                />
+              </div>
+              <div>
                 <label className="erp-label" htmlFor="q-valid">Validade *</label>
                 <input id="q-valid" type="date" value={draft.validUntil} onChange={(e) => set({ validUntil: e.target.value })} className="erp-input" />
               </div>
@@ -484,7 +504,9 @@ export function QuoteEditorPage() {
         noteLabel="Observação (opcional) — ex.: aprovado por e-mail pelo comprador"
         pending={transition.isPending}
         onClose={() => setDialog(null)}
-        onConfirm={(note) => transition.mutate({ to: 'approved', note })}
+        onConfirm={(note) =>
+          transition.mutate({ to: 'approved', note: note?.trim() || (status === 'draft' ? `Aprovado pelo pedido de compra ${quote?.clientOrder ?? ''}` : note) })
+        }
       />
       <ActionModal
         open={dialog === 'reject'}

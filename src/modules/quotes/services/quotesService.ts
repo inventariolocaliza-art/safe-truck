@@ -9,7 +9,7 @@ import type { CustomerRow } from '@/modules/settings/services/settingsService';
 import { CONSENT_TEXT, isLinkExpired, linkExpiresAt, maskCpf, onlyDigits, validateClientResponse, type ClientResponseInput } from '@/modules/quotes/approval';
 import {
   STATUS_LABEL,
-  STATUS_TRANSITIONS,
+  canTransition,
   type CatalogItem,
   type Quote,
   type QuoteCustomer,
@@ -81,6 +81,7 @@ function describeChanges(before: QuoteDraft, after: QuoteDraft): string[] {
   field('E-mail do cliente', before.customerEmail, after.customerEmail);
   field('Título', before.title, after.title);
   field('Placa', formatPlate(before.plate ?? ''), formatPlate(after.plate ?? ''));
+  field('Pedido do cliente', before.clientOrder ?? '', after.clientOrder ?? '');
   if (before.validUntil !== after.validUntil) out.push(`Validade: ${dateBR(before.validUntil)} → ${dateBR(after.validUntil)}`);
   field('Condições de pagamento', before.paymentTerms, after.paymentTerms);
   field('Prazo de entrega', before.deliveryTerms, after.deliveryTerms);
@@ -145,6 +146,7 @@ const cleanDraft = (d: QuoteDraft): QuoteDraft => ({
   customerEmail: d.customerEmail.trim(),
   title: d.title.trim(),
   plate: normalizePlate(d.plate ?? ''),
+  clientOrder: (d.clientOrder ?? '').trim(),
   globalDiscountPct: round2(d.globalDiscountPct),
   items: d.items.map((i) => ({
     ...i,
@@ -162,8 +164,8 @@ function statusSummary(from: QuoteStatus, to: QuoteStatus) {
   return `Status: ${STATUS_LABEL[from]} → ${STATUS_LABEL[to]}`;
 }
 
-function checkTransition(from: QuoteStatus, to: QuoteStatus, note?: string) {
-  if (!STATUS_TRANSITIONS[from].includes(to)) {
+function checkTransition(from: QuoteStatus, to: QuoteStatus, note?: string, clientOrder?: string) {
+  if (!canTransition(from, to, clientOrder)) {
     throw new Error(`Não é possível passar de "${STATUS_LABEL[from]}" para "${STATUS_LABEL[to]}".`);
   }
   if (to === 'rejected' && !note?.trim()) throw new Error('Informe o motivo da reprovação.');
@@ -232,7 +234,7 @@ const localQuotes = {
     const store = load(companyId);
     const quote = store.quotes.find((q) => q.id === id);
     if (!quote) throw new Error('Orçamento não encontrado.');
-    checkTransition(quote.status, to, note);
+    checkTransition(quote.status, to, note, quote.clientOrder);
 
     const from = quote.status;
     const now = nowIso();
@@ -438,6 +440,7 @@ function quoteFromRow(r: Row, names: Map<string, string>): Quote {
     customerEmail: r.customer_email ?? '',
     title: r.title,
     plate: r.plate || undefined,
+    clientOrder: r.client_order || undefined,
     validUntil: r.valid_until,
     paymentTerms: r.payment_terms,
     deliveryTerms: r.delivery_terms,
@@ -547,6 +550,7 @@ const dbQuotes: typeof localQuotes = {
       customer_email: saved.customerEmail || null,
       title: saved.title,
       plate: saved.plate ?? '',
+      client_order: saved.clientOrder ?? '',
       valid_until: saved.validUntil,
       payment_terms: saved.paymentTerms,
       delivery_terms: saved.deliveryTerms,
@@ -580,7 +584,7 @@ const dbQuotes: typeof localQuotes = {
 
   async changeStatus(companyId, id, to, _userName, note) {
     const quote = await dbQuotes.getQuote(companyId, id);
-    checkTransition(quote.status, to, note);
+    checkTransition(quote.status, to, note, quote.clientOrder);
     // Datas de envio/decisão e o link de aprovação são acertados pelo trigger quotes_guard_update.
     const patch: Row = { status: to };
     if (to === 'rejected') patch.rejection_reason = note!.trim();
@@ -709,6 +713,7 @@ const dbQuotes: typeof localQuotes = {
           customerEmail: local.customerEmail,
           title: local.title,
           plate: local.plate,
+          clientOrder: local.clientOrder,
           validUntil: local.validUntil,
           paymentTerms: local.paymentTerms,
           deliveryTerms: local.deliveryTerms,

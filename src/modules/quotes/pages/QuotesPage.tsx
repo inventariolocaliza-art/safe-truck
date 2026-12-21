@@ -1,15 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CloudUpload, Loader2, Plus, Search } from 'lucide-react';
+import { AlertTriangle, CloudUpload, FileUp, Loader2, Plus, Search } from 'lucide-react';
 import { useCompany } from '@/contexts/CompanyContext';
 import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { CatalogTab, MarginText } from '@/modules/quotes/components/CatalogTab';
 import { QuoteStatusBadge, isExpired } from '@/modules/quotes/components/QuoteStatusBadge';
-import { QUOTE_SETTINGS, quotesService } from '@/modules/quotes/services/quotesService';
+import { QUOTE_SETTINGS, addDays, quotesService } from '@/modules/quotes/services/quotesService';
+import { parseLocalizaOrder } from '@/modules/quotes/localizaOrder';
+import { readPdfRows } from '@/lib/pdfText';
 import { quoteTotals } from '@/modules/quotes/quoteMath';
-import { STATUS_LABEL, type Quote, type QuoteStatus } from '@/modules/quotes/types';
+import { STATUS_LABEL, type Quote, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
 import { formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 import { formatPlate, normalizePlate } from '@/modules/fleet/services/fleetService';
 
@@ -38,11 +40,58 @@ export function QuotesPage() {
     const term = search.trim().toLowerCase();
     return quotes
       .filter((q) => matches(q, filter))
-      .filter((q) => !term || `${q.number} ${q.customerName} ${q.title} ${q.plate ?? ''}`.toLowerCase().includes(term) || (!!q.plate && !!normalizePlate(term) && q.plate.includes(normalizePlate(term))))
+      .filter((q) => !term || `${q.number} ${q.customerName} ${q.title} ${q.plate ?? ''} ${q.clientOrder ?? ''}`.toLowerCase().includes(term) || (!!q.plate && !!normalizePlate(term) && q.plate.includes(normalizePlate(term))))
       .map((q) => ({ quote: q, totals: quoteTotals(q.items, q.globalDiscountPct) }));
   }, [quotes, filter, search]);
 
   const count = (f: Filter) => quotes.filter((q) => matches(q, f)).length;
+
+  // Pedido de compra da Localiza (PDF) → orçamento novo preenchido, aberto no editor para revisar e salvar.
+  const pdfRef = useRef<HTMLInputElement>(null);
+  const importOrder = useMutation({
+    mutationFn: async (file: File) => {
+      const order = parseLocalizaOrder(await readPdfRows(file));
+      const dup = quotes.find((q) => q.clientOrder === order.orderNumber);
+      if (dup) throw new Error(`O pedido ${order.orderNumber} já foi importado no orçamento ${dup.number}.`);
+      const customer = (await quotesService.listCustomers(companyId)).find((c) => c.document?.replace(/\D/g, '') === order.customerDocument);
+      const notes = [
+        `Pedido de compra Localiza ${order.orderNumber}${order.orderDate ? ` de ${formatDateBR(`${order.orderDate}T12:00:00`)}` : ''}.`,
+        'O número do pedido e a placa devem constar no corpo da nota fiscal, com itens e valores iguais aos do pedido.',
+        order.freight && `Frete: ${order.freight}`,
+        order.deliveryPlace && `Local de entrega: ${order.deliveryPlace}`,
+      ].filter(Boolean).join('\n');
+      const draft: QuoteDraft = {
+        customerId: customer?.id ?? null,
+        customerName: customer?.name ?? order.customerName,
+        customerEmail: customer?.email ?? '',
+        title: `Pedido Localiza ${order.orderNumber}`,
+        plate: order.plate,
+        clientOrder: order.orderNumber,
+        validUntil: addDays(QUOTE_SETTINGS.validityDays),
+        paymentTerms: order.paymentTerms,
+        deliveryTerms: '',
+        notes,
+        globalDiscountPct: 0,
+        items: order.items.map((i) => {
+          const gross = i.quantity * i.unitPrice;
+          return {
+            id: crypto.randomUUID(),
+            catalogItemId: null,
+            kind: i.kind,
+            description: i.description,
+            unit: i.unit,
+            quantity: i.quantity,
+            unitCost: 0,
+            unitPrice: i.unitPrice,
+            discountPct: gross > 0 ? Math.round((i.discount / gross) * 10000) / 100 : 0,
+          };
+        }),
+        photos: [],
+      };
+      return draft;
+    },
+    onSuccess: (draft) => navigate('/orcamentos/novo', { state: { draft } }),
+  });
 
   // Orçamentos feitos antes de o app gravar no banco ficaram só neste aparelho.
   const qc = useQueryClient();
@@ -76,12 +125,34 @@ export function QuotesPage() {
           </p>
         </div>
         {tab === 'quotes' && hasPermission('quotes', 'create') && (
-          <Link to="/orcamentos/novo" className="erp-btn-primary">
-            <Plus className="h-4 w-4" />
-            Novo orçamento
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={pdfRef}
+              type="file"
+              accept="application/pdf"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) importOrder.mutate(file);
+              }}
+            />
+            <button type="button" onClick={() => pdfRef.current?.click()} disabled={importOrder.isPending} className="erp-btn-secondary">
+              {importOrder.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
+              Importar pedido Localiza (PDF)
+            </button>
+            <Link to="/orcamentos/novo" className="erp-btn-primary">
+              <Plus className="h-4 w-4" />
+              Novo orçamento
+            </Link>
+          </div>
         )}
       </div>
+      {importOrder.error && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {importOrder.error.message}
+        </p>
+      )}
 
       <div className="flex gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">
         {(
