@@ -95,13 +95,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
       if (nextSession?.user) {
         void fetchProfile(nextSession.user.id);
       } else {
         setProfile(null);
-        queryClient.clear();
+        // Só ao sair: sem login (ex.: página pública de aprovação) limpar derrubaria consultas em andamento.
+        if (event === 'SIGNED_OUT') queryClient.clear();
       }
     });
 
