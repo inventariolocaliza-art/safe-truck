@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Ban, CheckCircle2, Info, Loader2, PackageCheck, RotateCcw, Save } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -99,6 +99,15 @@ export function PurchaseEditorPage() {
     if (isNew) setDraft(emptyDraft());
     else if (purchase) setDraft(toDraft(purchase));
   }, [isNew, purchase]);
+
+  // Aberta a partir do atendimento (?pedido=<orçamento>): vincula o pedido assim que pedidos e produtos carregarem.
+  const presetOrder = useSearchParams()[0].get('pedido');
+  const [presetDone, setPresetDone] = useState(false);
+  useEffect(() => {
+    if (!isNew || !presetOrder || presetDone || !draft || !orders.length || !products.length) return;
+    setPresetDone(true);
+    linkOrder(presetOrder); // só roda com draft carregado, então a render passou do return antecipado e linkOrder existe
+  });
 
   const status: PurchaseStatus = purchase?.status ?? 'draft';
   const editable = status === 'draft' && hasPermission('purchases', isNew ? 'create' : 'update');
@@ -202,6 +211,7 @@ export function PurchaseEditorPage() {
     else if (!items.length) toast.error('O pedido não tem produtos de estoque (só serviços).');
     set({ orderId: order.id, orderNumber: order.number, items });
   };
+
 
   return (
     <div className="space-y-5">

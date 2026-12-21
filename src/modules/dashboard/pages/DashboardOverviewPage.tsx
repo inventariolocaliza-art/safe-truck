@@ -5,6 +5,7 @@ import { useCompany } from '@/contexts/CompanyContext';
 import { getDashboardData } from '@/modules/dashboard/data/demoDashboard';
 import { getLiveDashboardData } from '@/modules/dashboard/data/liveDashboard';
 import { DEMO_ENABLED } from '@/lib/demoAuth';
+import { TicketsDashboard } from '@/modules/tickets/components/TicketsDashboard';
 import {
   AreaTrend,
   ChartCard,
@@ -150,6 +151,8 @@ export function DashboardOverviewPage() {
           />
         </div>
       </div>
+
+      {!DEMO_ENABLED && activeCompany && <TicketsDashboard companyId={activeCompany.id} />}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <ChartCard

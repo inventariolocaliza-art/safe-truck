@@ -1,4 +1,5 @@
 import { DEMO_ENABLED } from '@/lib/demoAuth';
+import { db, must, profileNames, type Row } from '@/lib/db';
 import { localToday } from '@/modules/inventory/services/inventoryService';
 import { quotesService } from '@/modules/quotes/services/quotesService';
 import { settingsService } from '@/modules/settings/services/settingsService';
@@ -16,9 +17,8 @@ import {
 } from '@/modules/financial/types';
 
 /**
- * shortcut: títulos e notas no localStorage do navegador (por empresa) enquanto o banco não está
- * conectado, como em purchasesService. Ao conectar o Supabase, trocar o corpo destas funções pelas
- * tabelas da migração 0007_financial.sql — as assinaturas já são as que as telas usam.
+ * Modo demonstração: títulos e notas no localStorage. Conectado: tabelas da migração 0007_financial.sql
+ * (baixa, estorno, cancelamento e nota → conta a receber validados por trigger no banco).
  */
 
 interface Store {
@@ -115,6 +115,37 @@ function newEntry(draft: EntryDraft, userName: string, invoiceId: string | null 
   };
 }
 
+function cleanInvoice(d: InvoiceDraft) {
+  const draft = { ...d, description: d.description.trim(), number: d.number.trim(), series: d.series.trim(), accessKey: d.accessKey.replace(/\s/g, ''), protocol: d.protocol.trim(), amount: round2(Number(d.amount)) };
+  if (!draft.customerId) throw new Error('Selecione o cliente.');
+  if (!draft.description) throw new Error('Informe a descrição dos serviços/produtos.');
+  if (!(draft.amount > 0)) throw new Error('O valor deve ser maior que zero.');
+  if (!draft.issueDate || !draft.dueDate) throw new Error('Informe a emissão e o vencimento.');
+  if (draft.dueDate < draft.issueDate) throw new Error('O vencimento não pode ser antes da emissão.');
+  if (draft.source === 'external') {
+    if (!draft.number) throw new Error('Informe o número da nota emitida.');
+    if (draft.model === 'nfe' && !/^\d{44}$/.test(draft.accessKey)) throw new Error('A chave de acesso da NF-e tem 44 dígitos.');
+  }
+  return draft;
+}
+
+function checkSettlement(s: Settlement) {
+  const amount = round2(Number(s.amount));
+  if (!(amount > 0)) throw new Error('Informe o valor da baixa.');
+  if (!s.date) throw new Error('Informe a data da baixa.');
+  if (s.date > localToday()) throw new Error('A data da baixa não pode ser futura.');
+  if (!s.method) throw new Error('Informe a forma de pagamento.');
+  return amount;
+}
+
+function settlementDetails(s: Settlement, amount: number, original: number) {
+  const diff = round2(amount - original);
+  const details = [`Data: ${dateBR(s.date)}`, `Valor: ${brl(amount)}`, `Forma: ${s.method}`];
+  if (diff) details.push(diff > 0 ? `Juros/multa: ${brl(diff)}` : `Desconto: ${brl(-diff)}`);
+  if (s.note.trim()) details.push(`Obs.: ${s.note.trim()}`);
+  return details;
+}
+
 /* ---------- Provedor fiscal ---------- */
 
 interface ProviderResult {
@@ -147,7 +178,7 @@ async function issueWithProvider(store: Store, inv: Invoice): Promise<ProviderRe
 
 /* ---------- API ---------- */
 
-export const financialService = {
+const localFinancial = {
   async listEntries(companyId: string, kind?: EntryKind): Promise<FinanceEntry[]> {
     const { entries } = await load(companyId);
     return entries.filter((e) => !kind || e.kind === kind).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
@@ -197,16 +228,8 @@ export const financialService = {
     const store = await load(companyId);
     const e = findEntry(store, id);
     if (e.status !== 'open') throw new Error('Este lançamento não está em aberto.');
-    const amount = round2(Number(s.amount));
-    if (!(amount > 0)) throw new Error('Informe o valor da baixa.');
-    if (!s.date) throw new Error('Informe a data da baixa.');
-    if (s.date > localToday()) throw new Error('A data da baixa não pode ser futura.');
-    if (!s.method) throw new Error('Informe a forma de pagamento.');
-
-    const diff = round2(amount - e.amount);
-    const details = [`Data: ${dateBR(s.date)}`, `Valor: ${brl(amount)}`, `Forma: ${s.method}`];
-    if (diff) details.push(diff > 0 ? `Juros/multa: ${brl(diff)}` : `Desconto: ${brl(-diff)}`);
-    if (s.note.trim()) details.push(`Obs.: ${s.note.trim()}`);
+    const amount = checkSettlement(s);
+    const details = settlementDetails(s, amount, e.amount);
     Object.assign(e, { status: 'paid', settledAt: s.date, settledAmount: amount, paymentMethod: s.method, updatedAt: nowIso() });
     e.history.push(entry(userName, e.kind === 'payable' ? 'Pagamento baixado' : 'Recebimento baixado', details));
     persist(companyId, store);
@@ -248,16 +271,7 @@ export const financialService = {
    * Autorizada, gera a conta a receber (se pedido) na categoria de receita.
    */
   async saveInvoice(companyId: string, d: InvoiceDraft, userName: string): Promise<Invoice> {
-    const draft = { ...d, description: d.description.trim(), number: d.number.trim(), series: d.series.trim(), accessKey: d.accessKey.replace(/\s/g, ''), protocol: d.protocol.trim(), amount: round2(Number(d.amount)) };
-    if (!draft.customerId) throw new Error('Selecione o cliente.');
-    if (!draft.description) throw new Error('Informe a descrição dos serviços/produtos.');
-    if (!(draft.amount > 0)) throw new Error('O valor deve ser maior que zero.');
-    if (!draft.issueDate || !draft.dueDate) throw new Error('Informe a emissão e o vencimento.');
-    if (draft.dueDate < draft.issueDate) throw new Error('O vencimento não pode ser antes da emissão.');
-    if (draft.source === 'external') {
-      if (!draft.number) throw new Error('Informe o número da nota emitida.');
-      if (draft.model === 'nfe' && !/^\d{44}$/.test(draft.accessKey)) throw new Error('A chave de acesso da NF-e tem 44 dígitos.');
-    }
+    const draft = cleanInvoice(d);
 
     const store = await load(companyId);
     if (draft.source === 'external' && store.invoices.some((i) => i.model === draft.model && i.number === draft.number && i.series === draft.series && i.status !== 'cancelled')) {
@@ -322,6 +336,224 @@ export const financialService = {
     return inv;
   },
 };
+
+/* ---------- Banco (Supabase) ---------- */
+
+async function withHistory(rows: Row[]) {
+  return profileNames(rows.flatMap((r) => ((r.financial_events ?? []) as Row[]).map((e) => e.user_id)));
+}
+const historyOf = (r: Row, names: Map<string, string>): HistoryEntry[] =>
+  ((r.financial_events ?? []) as Row[])
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .map((e) => ({ id: e.id, at: e.created_at, userName: e.user_id ? names.get(e.user_id) ?? 'Usuário' : 'Sistema', summary: e.summary, details: e.details ?? [] }));
+
+const ENTRY_SELECT = '*, category:financial_categories(name), financial_events(*)';
+const INVOICE_SELECT = '*, financial_entries(id), financial_events(*)';
+
+const toEntry = (r: Row, names: Map<string, string>): FinanceEntry => ({
+  id: r.id,
+  kind: r.kind,
+  description: r.description,
+  partyId: r.supplier_id ?? r.customer_id ?? '',
+  partyName: r.party_name,
+  categoryId: r.category_id,
+  categoryName: r.category?.name ?? '',
+  document: r.document,
+  amount: Number(r.amount),
+  issueDate: r.issue_date,
+  dueDate: r.due_date,
+  notes: r.notes,
+  status: r.status,
+  settledAt: r.settled_at,
+  settledAmount: r.settled_amount === null ? null : Number(r.settled_amount),
+  paymentMethod: r.payment_method,
+  invoiceId: r.invoice_id,
+  expenseId: r.expense_id ?? null,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+  history: historyOf(r, names),
+});
+
+const toInvoice = (r: Row, names: Map<string, string>): Invoice => ({
+  id: r.id,
+  source: r.source,
+  number: r.number,
+  series: r.series,
+  model: r.model,
+  customerId: r.customer_id,
+  customerName: r.customer_name,
+  description: r.description,
+  amount: Number(r.amount),
+  issueDate: r.issue_date,
+  dueDate: r.due_date,
+  accessKey: r.access_key,
+  protocol: r.protocol,
+  status: r.status,
+  statusReason: r.status_reason,
+  receivableId: ((r.financial_entries ?? []) as Row[])[0]?.id ?? null,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+  history: historyOf(r, names),
+});
+
+async function addFinEvent(companyId: string, target: { entry_id: string } | { invoice_id: string }, summary: string, details: string[] = []) {
+  await must(db.from('financial_events').insert({ company_id: companyId, ...target, summary, details }));
+}
+
+async function getEntry(companyId: string, id: string) {
+  const r = await must<Row | null>(db.from('financial_entries').select(ENTRY_SELECT).eq('company_id', companyId).eq('id', id).maybeSingle());
+  if (!r) throw new Error('Lançamento não encontrado.');
+  return toEntry(r, await withHistory([r]));
+}
+
+async function getInvoice(companyId: string, id: string) {
+  const r = await must<Row | null>(db.from('invoices').select(INVOICE_SELECT).eq('company_id', companyId).eq('id', id).maybeSingle());
+  if (!r) throw new Error('Nota não encontrada.');
+  return toInvoice(r, await withHistory([r]));
+}
+
+const entryRow = (d: EntryDraft) => ({
+  kind: d.kind,
+  description: d.description,
+  supplier_id: d.kind === 'payable' ? d.partyId : null,
+  customer_id: d.kind === 'receivable' ? d.partyId : null,
+  party_name: d.partyName,
+  category_id: d.categoryId,
+  document: d.document,
+  amount: d.amount,
+  issue_date: d.issueDate,
+  due_date: d.dueDate,
+  notes: d.notes,
+});
+
+async function insertEntry(companyId: string, row: Row, summaryDetails: string[]) {
+  const created = await must<Row>(db.from('financial_entries').insert({ ...row, company_id: companyId }).select('id').single());
+  await addFinEvent(companyId, { entry_id: created.id }, 'Lançamento criado', summaryDetails);
+  return created.id as string;
+}
+
+const createdDetails = (d: EntryDraft, extra: string[] = []) => [
+  `${KIND_LABEL[d.kind].party}: ${d.partyName}`,
+  `Valor: ${brl(d.amount)}`,
+  `Vencimento: ${dateBR(d.dueDate)}`,
+  ...extra,
+];
+
+const dbFinancial: typeof localFinancial = {
+  async listEntries(companyId, kind) {
+    let q = db.from('financial_entries').select(ENTRY_SELECT).eq('company_id', companyId);
+    if (kind) q = q.eq('kind', kind);
+    const rows = await must(q.order('due_date'));
+    const names = await withHistory(rows);
+    return rows.map((r) => toEntry(r, names));
+  },
+
+  // Só edita em aberto e valor/cliente de nota travados: trigger financial_entries_guard_update.
+  async saveEntry(companyId, raw, _userName, id) {
+    const draft = cleanEntry(raw);
+    validateEntry(draft);
+    if (!id) return getEntry(companyId, await insertEntry(companyId, entryRow(draft), createdDetails(draft)));
+    const before = await getEntry(companyId, id);
+    if (before.expenseId && (draft.amount !== before.amount || draft.partyId !== before.partyId)) {
+      throw new Error('Valor e funcionário vêm da despesa aprovada e não podem ser alterados aqui.');
+    }
+    const changes = describeChanges(before, draft);
+    if (changes.length === 0) return before;
+    const row = entryRow(draft);
+    // Reembolso: o "favorecido" é o funcionário (expense_id), não um fornecedor.
+    if (before.expenseId) row.supplier_id = null;
+    await must(db.from('financial_entries').update(row).eq('id', id));
+    await addFinEvent(companyId, { entry_id: id }, 'Lançamento alterado', changes);
+    return getEntry(companyId, id);
+  },
+
+  async addReimbursement(companyId, raw, _userName, expenseId) {
+    const draft = cleanEntry(raw);
+    validateEntry(draft);
+    const row = { ...entryRow(draft), supplier_id: null, expense_id: expenseId };
+    return getEntry(companyId, await insertEntry(companyId, row, createdDetails(draft, ['Origem: despesa de funcionário aprovada'])));
+  },
+
+  async settle(companyId, id, s) {
+    const e = await getEntry(companyId, id);
+    if (e.status !== 'open') throw new Error('Este lançamento não está em aberto.');
+    const amount = checkSettlement(s);
+    await must(db.from('financial_entries').update({ status: 'paid', settled_at: s.date, settled_amount: amount, payment_method: s.method }).eq('id', id));
+    await addFinEvent(companyId, { entry_id: id }, e.kind === 'payable' ? 'Pagamento baixado' : 'Recebimento baixado', settlementDetails(s, amount, e.amount));
+    return getEntry(companyId, id);
+  },
+
+  async reverseSettlement(companyId, id, _userName, note) {
+    const e = await getEntry(companyId, id);
+    if (e.status !== 'paid') throw new Error('Este lançamento não está baixado.');
+    if (!note.trim()) throw new Error('Informe o motivo do estorno.');
+    await must(db.from('financial_entries').update({ status: 'open', settled_at: null, settled_amount: null, payment_method: null }).eq('id', id));
+    await addFinEvent(companyId, { entry_id: id }, 'Baixa estornada', [`Baixa desfeita: ${dateBR(e.settledAt!)} · ${brl(e.settledAmount!)} · ${e.paymentMethod}`, `Motivo: ${note.trim()}`]);
+    return getEntry(companyId, id);
+  },
+
+  async cancelEntry(companyId, id, _userName, note) {
+    const e = await getEntry(companyId, id);
+    if (e.status !== 'open') throw new Error('Só é possível cancelar lançamentos em aberto (estorne a baixa antes).');
+    if (!note.trim()) throw new Error('Informe o motivo do cancelamento.');
+    await must(db.from('financial_entries').update({ status: 'cancelled' }).eq('id', id));
+    await addFinEvent(companyId, { entry_id: id }, 'Lançamento cancelado', [`Motivo: ${note.trim()}`]);
+    return getEntry(companyId, id);
+  },
+
+  async listInvoices(companyId) {
+    const rows = await must(db.from('invoices').select(INVOICE_SELECT).eq('company_id', companyId).order('issue_date', { ascending: false }).order('created_at', { ascending: false }));
+    const names = await withHistory(rows);
+    return rows.map((r) => toInvoice(r, names));
+  },
+
+  async saveInvoice(companyId, d) {
+    const draft = cleanInvoice(d);
+    // Sem provedor fiscal ligado não há autorização real: nada de número/protocolo inventado.
+    if (draft.source === 'api') {
+      throw new Error('A emissão automática ainda não está ligada a um provedor fiscal. Emita no portal da prefeitura/SEFAZ e registre aqui como "emitida externamente".');
+    }
+    const { createReceivable, ...f } = draft;
+    const created = await must<Row>(
+      db
+        .from('invoices')
+        .insert({
+          company_id: companyId, source: f.source, model: f.model, number: f.number, series: f.series, customer_id: f.customerId,
+          customer_name: f.customerName, description: f.description, amount: f.amount, issue_date: f.issueDate, due_date: f.dueDate,
+          access_key: f.accessKey, protocol: f.protocol,
+        })
+        .select('id')
+        .single(),
+    );
+    await addFinEvent(companyId, { invoice_id: created.id }, `Nota ${f.number} registrada (emitida externamente)`, [`Valor: ${brl(f.amount)}`]);
+
+    if (createReceivable) {
+      const categories = await settingsService.listFinancialCategories(companyId);
+      const cat = categories.find((c) => c.is_active && c.type !== 'payable');
+      if (!cat) throw new Error('Nota registrada, mas sem categoria de receita para a conta a receber. Cadastre uma em Configurações.');
+      const label = `${f.model === 'nfe' ? 'NF-e' : 'NFS-e'} ${f.number}`;
+      const rec: EntryDraft = {
+        kind: 'receivable', description: `${label} — ${f.description}`, partyId: f.customerId, partyName: f.customerName, categoryId: cat.id,
+        categoryName: cat.name, document: label, amount: f.amount, issueDate: f.issueDate, dueDate: f.dueDate, notes: '',
+      };
+      await insertEntry(companyId, { ...entryRow(rec), invoice_id: created.id }, createdDetails(rec, [`Gerado pelo faturamento (${label})`]));
+      await addFinEvent(companyId, { invoice_id: created.id }, 'Conta a receber gerada', [`Vencimento: ${dateBR(f.dueDate)}`]);
+    }
+    return getInvoice(companyId, created.id);
+  },
+
+  // Cancela também a conta a receber em aberto (trigger invoices_guard_update, na mesma transação).
+  async cancelInvoice(companyId, id, _userName, reason) {
+    const inv = await getInvoice(companyId, id);
+    if (inv.status === 'cancelled') throw new Error('A nota já está cancelada.');
+    if (reason.trim().length < 15) throw new Error('A justificativa do cancelamento precisa de pelo menos 15 caracteres (exigência da SEFAZ).');
+    await must(db.from('invoices').update({ status: 'cancelled', status_reason: reason.trim() }).eq('id', id));
+    await addFinEvent(companyId, { invoice_id: id }, 'Nota cancelada', [`Situação anterior: ${INVOICE_STATUS_LABEL[inv.status]}`, `Justificativa: ${reason.trim()}`]);
+    return getInvoice(companyId, id);
+  },
+};
+
+export const financialService: typeof localFinancial = DEMO_ENABLED ? localFinancial : dbFinancial;
 
 /* ---------- Dados de exemplo (modo demo) ---------- */
 

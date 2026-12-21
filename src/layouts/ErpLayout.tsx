@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Building2,
+  ClipboardCheck,
   ClipboardList,
   FileSpreadsheet,
   FileText,
@@ -39,6 +40,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard, module: 'dashboard', phase: 4, description: 'Visão geral da empresa' },
   { label: 'Orçamentos', to: '/orcamentos', icon: FileText, module: 'quotes', phase: 5, description: 'Propostas e aprovações' },
+  { label: 'Atendimentos', to: '/atendimentos', icon: ClipboardCheck, module: 'quotes', phase: 6, description: 'Checklist de entrada ao encerramento, com status automático' },
   { label: 'Ordens de Serviço (OS)', to: '/pedidos-compra', icon: ClipboardList, module: 'purchase_orders', phase: 6, description: 'Geradas de orçamentos aprovados: execução, adicionais e finalização' },
   { label: 'Compras', to: '/compras', icon: ShoppingCart, module: 'purchases', phase: 6, description: 'Entradas e notas de compra' },
   { label: 'Estoque', to: '/estoque', icon: Package, module: 'inventory', phase: 7, description: 'Peças, saldos e movimentações' },
@@ -277,7 +279,7 @@ function buildTopMenu(visible: NavItem[]): DropdownNavItem[] {
       label: 'Operações',
       subMenus: [
         section('Comercial', ['/orcamentos']),
-        section('Serviços', ['/pedidos-compra']),
+        section('Serviços', ['/atendimentos', '/pedidos-compra']),
         section('Suprimentos', ['/compras', '/estoque']),
       ],
     },

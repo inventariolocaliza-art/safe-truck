@@ -25,6 +25,9 @@ import { BillingPage } from '@/modules/financial/pages/BillingPage';
 import { FleetPage } from '@/modules/fleet/pages/FleetPage';
 import { VehiclePage } from '@/modules/fleet/pages/VehiclePage';
 import { ExpensesPage } from '@/modules/expenses/pages/ExpensesPage';
+import { TicketsPage } from '@/modules/tickets/pages/TicketsPage';
+import { TicketPage } from '@/modules/tickets/pages/TicketPage';
+import { AdditionalApprovalPage } from '@/modules/tickets/pages/AdditionalApprovalPage';
 
 // Demo em arquivo único (npm run build:demo) abre via file://, onde só rotas com # funcionam.
 const Router = import.meta.env.MODE === 'singlefile' ? HashRouter : BrowserRouter;
@@ -40,6 +43,7 @@ export function App() {
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/aprovar/:token" element={<ClientApprovalPage />} />
+                <Route path="/aprovar-adicional/:token" element={<AdditionalApprovalPage />} />
 
                 <Route element={<AuthGuard />}>
                   <Route path="/onboarding" element={<CompanyOnboardingPage />} />
@@ -67,6 +71,22 @@ export function App() {
                       element={
                         <PermissionGuard module="quotes">
                           <QuoteEditorPage />
+                        </PermissionGuard>
+                      }
+                    />
+                    <Route
+                      path="/atendimentos"
+                      element={
+                        <PermissionGuard module="quotes">
+                          <TicketsPage />
+                        </PermissionGuard>
+                      }
+                    />
+                    <Route
+                      path="/atendimentos/:id"
+                      element={
+                        <PermissionGuard module="quotes">
+                          <TicketPage />
                         </PermissionGuard>
                       }
                     />

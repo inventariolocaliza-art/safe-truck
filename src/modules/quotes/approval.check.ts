@@ -22,7 +22,7 @@ const ok = { decision: 'approved' as const, signerName: 'Ana Souza', signerCpf: 
 assert.equal(validateClientResponse(ok), null);
 assert.match(validateClientResponse({ ...ok, signerName: 'Ana' }) ?? '', /nome completo/);
 assert.match(validateClientResponse({ ...ok, signerCpf: '123' }) ?? '', /CPF/);
-assert.match(validateClientResponse({ ...ok, selfie: null }) ?? '', /foto/);
+assert.equal(validateClientResponse({ ...ok, selfie: null }), null); // selfie opcional desde a 0014
 assert.match(validateClientResponse({ ...ok, signature: null }) ?? '', /Assine/);
 assert.match(validateClientResponse({ ...ok, consent: false }) ?? '', /autorizar/);
 // Recusa não exige foto nem CPF, mas exige motivo

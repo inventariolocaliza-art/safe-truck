@@ -1,11 +1,11 @@
 import { DEMO_ENABLED } from '@/lib/demoAuth';
+import { db, must, profileNames, type Row } from '@/lib/db';
 import { localToday } from '@/modules/inventory/services/inventoryService';
 import { KIND_LABEL, type FleetRecord, type RecordDraft, type Vehicle, type VehicleDraft } from '@/modules/fleet/types';
 
 /**
- * shortcut: veículos e lançamentos no localStorage do navegador (por empresa) enquanto o banco não
- * está conectado, como nos outros módulos. Ao conectar o Supabase, trocar o corpo destas funções pelas
- * tabelas da migração 0009_fleet.sql — as assinaturas já são as que as telas usam.
+ * Modo demonstração: veículos e lançamentos no localStorage. Conectado: tabelas da migração
+ * 0009_fleet.sql (o hodômetro do veículo sobe pelo trigger fleet_records_apply).
  */
 
 interface Store {
@@ -116,7 +116,7 @@ function validateRecord(d: RecordDraft) {
 
 /* ---------- API ---------- */
 
-export const fleetService = {
+const localFleet = {
   async listVehicles(companyId: string): Promise<Vehicle[]> {
     return [...load(companyId).vehicles].sort((a, b) => a.plate.localeCompare(b.plate));
   },
@@ -171,6 +171,68 @@ export const fleetService = {
     persist(companyId, store);
   },
 };
+
+/* ---------- Banco (Supabase) ---------- */
+
+const toVehicle = (r: Row): Vehicle => ({
+  id: r.id, plate: r.plate, brand: r.brand, model: r.model, year: r.year, odometer: r.odometer, driverName: r.driver_name,
+  renavam: r.renavam, chassis: r.chassis, status: r.status, notes: r.notes, createdAt: r.created_at, updatedAt: r.updated_at,
+});
+const toRecord = (r: Row, names: Map<string, string>): FleetRecord => ({
+  id: r.id, vehicleId: r.vehicle_id, kind: r.kind, date: r.date, amount: Number(r.amount), odometer: r.odometer,
+  description: r.description, provider: r.provider, reference: r.reference, liters: r.liters === null ? null : Number(r.liters),
+  maintenanceType: r.maintenance_type, status: r.status, dueDate: r.due_date, dueKm: r.due_km, notes: r.notes,
+  createdAt: r.created_at, createdBy: names.get(r.created_by) ?? 'Usuário',
+});
+
+const dbFleet: typeof localFleet = {
+  async listVehicles(companyId) {
+    return (await must(db.from('vehicles').select('*').eq('company_id', companyId).order('plate'))).map(toVehicle);
+  },
+
+  async saveVehicle(companyId, raw, id) {
+    const d = cleanVehicle(raw);
+    validateVehicle(d);
+    const row = {
+      plate: d.plate, brand: d.brand, model: d.model, year: d.year, odometer: d.odometer, driver_name: d.driverName,
+      renavam: d.renavam, chassis: d.chassis, status: d.status, notes: d.notes,
+    };
+    const q = id ? db.from('vehicles').update(row).eq('id', id).eq('company_id', companyId) : db.from('vehicles').insert({ ...row, company_id: companyId });
+    try {
+      return toVehicle(await must<Row>(q.select().single()));
+    } catch (e) {
+      if (e instanceof Error && /uq_vehicles_company_plate/.test(e.message)) throw new Error(`A placa ${formatPlate(d.plate)} já está cadastrada.`);
+      throw e;
+    }
+  },
+
+  async listRecords(companyId, vehicleId) {
+    let q = db.from('fleet_records').select('*').eq('company_id', companyId);
+    if (vehicleId) q = q.eq('vehicle_id', vehicleId);
+    const rows = await must(q.order('date', { ascending: false }).order('created_at', { ascending: false }));
+    const names = await profileNames(rows.map((r) => r.created_by));
+    return rows.map((r) => toRecord(r, names));
+  },
+
+  async saveRecord(companyId, raw, _userName, id) {
+    const d = cleanRecord(raw);
+    validateRecord(d);
+    const row = {
+      vehicle_id: d.vehicleId, kind: d.kind, date: d.date, amount: d.amount, odometer: d.odometer, description: d.description,
+      provider: d.provider, reference: d.reference, liters: d.liters, maintenance_type: d.maintenanceType, status: d.status,
+      due_date: d.dueDate, due_km: d.dueKm, notes: d.notes,
+    };
+    const q = id ? db.from('fleet_records').update(row).eq('id', id).eq('company_id', companyId) : db.from('fleet_records').insert({ ...row, company_id: companyId });
+    const r = await must<Row>(q.select().single());
+    return toRecord(r, await profileNames([r.created_by]));
+  },
+
+  async deleteRecord(companyId, id) {
+    await must(db.from('fleet_records').delete().eq('id', id).eq('company_id', companyId));
+  },
+};
+
+export const fleetService: typeof localFleet = DEMO_ENABLED ? localFleet : dbFleet;
 
 /* ---------- Dados de exemplo (modo demo) ---------- */
 

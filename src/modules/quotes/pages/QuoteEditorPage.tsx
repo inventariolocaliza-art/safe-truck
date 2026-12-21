@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Ban, CheckCircle2, ClipboardList, Info, Link2, Loader2, Printer, RotateCcw, Save, Send, Trash2, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { canHardDelete } from '@/lib/hardDelete';
+import { ticketsService } from '@/modules/tickets/services/ticketsService';
 import { useCompany } from '@/contexts/CompanyContext';
 import { useToast } from '@/contexts/ToastContext';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -99,7 +100,10 @@ export function QuoteEditorPage() {
     enabled: Boolean(companyId && id) && quote?.status === 'approved',
   });
   // Orçamento novo vindo da importação de pedido (QuotesPage) já chega preenchido.
-  const imported = (useLocation().state as { draft?: QuoteDraft } | null)?.draft;
+  const navState = useLocation().state as { draft?: QuoteDraft; ticketId?: string } | null;
+  const imported = navState?.draft;
+  // Orçamento aberto a partir de um atendimento: ao criar, fica vinculado a ele.
+  const ticketId = navState?.ticketId;
   const [draft, setDraft] = useState<QuoteDraft | null>(isNew ? (imported ?? emptyDraft()) : null);
   const selectedCustomer = customers.find((c) => c.id === draft?.customerId);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -130,7 +134,11 @@ export function QuoteEditorPage() {
   };
 
   const save = useMutation({
-    mutationFn: () => quotesService.saveQuote(companyId, draft!, userName, id),
+    mutationFn: async () => {
+      const saved = await quotesService.saveQuote(companyId, draft!, userName, id);
+      if (isNew && ticketId) await ticketsService.linkQuote(ticketId, saved.id);
+      return saved;
+    },
     onSuccess: (saved) => {
       afterChange(saved);
       toast.success(isNew ? `Orçamento ${saved.number} criado.` : 'Orçamento salvo.');

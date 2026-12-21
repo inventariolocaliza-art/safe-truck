@@ -9,6 +9,7 @@ export type Row = Record<string, any>;
 const FRIENDLY: [RegExp, string][] = [
   [/duplicate key value.*uq_stock_categories/i, 'Já existe uma categoria com esse nome.'],
   [/duplicate key value.*uq_stock_products_company_code/i, 'Esse código de produto já está em uso.'],
+  [/purchase_orders_quote_id_fkey/i, 'Este orçamento tem OS (mesmo cancelada). Apague a OS antes.'],
   [/row-level security|permission denied/i, 'Sem permissão para esta operação.'],
 ];
 

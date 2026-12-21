@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, CheckCircle2, FileText, Loader2, Play, Plus, XCircle } from 'lucide-react';
+import { ArrowLeft, Ban, CheckCircle2, Copy, FileText, Loader2, Play, Plus, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/contexts/CompanyContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -10,6 +10,7 @@ import { ActionModal } from '@/modules/quotes/components/QuoteModals';
 import { QuoteHistory } from '@/modules/quotes/components/QuoteSidePanel';
 import { KIND_LABEL } from '@/modules/quotes/types';
 import { purchaseOrdersService } from '@/modules/purchaseOrders/services/purchaseOrdersService';
+import { ticketsService } from '@/modules/tickets/services/ticketsService';
 import { PurchaseOrderStatusBadge } from '@/modules/purchaseOrders/pages/PurchaseOrdersPage';
 import { approvedAdditionals, canFinish, finalTotal, pendingAdditionals } from '@/modules/purchaseOrders/osMath';
 import { parseDecimal } from '@/modules/quotes/components/NumInput';
@@ -29,6 +30,7 @@ export function PurchaseOrderPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
   const [rejecting, setRejecting] = useState<string | null>(null);
+  const [approving, setApproving] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [extra, setExtra] = useState({ description: '', justification: '', amount: '' });
   const userName = profile?.full_name || user?.email || 'Usuário';
@@ -38,6 +40,12 @@ export function PurchaseOrderPage() {
     queryFn: () => purchaseOrdersService.getOrder(companyId, id!),
     enabled: Boolean(companyId && id),
     retry: false,
+  });
+  // Link público de aprovação de cada adicional (só existe com o banco conectado).
+  const { data: approvalLinks = {} } = useQuery({
+    queryKey: ['additional-links', id, order?.additionals?.length ?? 0],
+    queryFn: () => ticketsService.additionalLinks(id!),
+    enabled: Boolean(id),
   });
 
   const cancel = useMutation({
@@ -91,7 +99,7 @@ export function PurchaseOrderPage() {
   const svc = purchaseOrdersService;
 
   const info: [string, string][] = [
-    ['Empresa', order.companyName],
+    ['Empresa', order.companyName || activeCompany?.trade_name || '—'],
     ['Cliente', order.customerName],
     ['E-mail do cliente', order.customerEmail || '—'],
     ['Gerado em', dateTime(order.createdAt)],
@@ -292,9 +300,23 @@ export function PurchaseOrderPage() {
                       </span>
                     )}
                   </p>
+                  {a.status === 'pending' && approvalLinks[a.id] && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-slate-50 p-2 text-xs dark:bg-slate-800/60">
+                      <span className="text-slate-500">Link para o cliente aprovar:</span>
+                      <code className="max-w-full truncate">{approvalLinks[a.id]}</code>
+                      <button
+                        type="button"
+                        onClick={() => void navigator.clipboard.writeText(approvalLinks[a.id]).then(() => toast.success('Link copiado.'))}
+                        className="erp-btn-secondary px-2 py-1 text-xs"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        Copiar
+                      </button>
+                    </div>
+                  )}
                   {a.status === 'pending' && canApprove && (
                     <div className="mt-2 flex gap-2">
-                      <button type="button" disabled={act.isPending} onClick={() => run(() => svc.decideAdditional(companyId, order.id, a.id, true, '', userName), undefined, 'Adicional aprovado.')} className="erp-btn-primary">
+                      <button type="button" disabled={act.isPending} onClick={() => setApproving(a.id)} className="erp-btn-primary">
                         <CheckCircle2 className="h-4 w-4" />
                         Aprovar
                       </button>
@@ -369,6 +391,17 @@ export function PurchaseOrderPage() {
         pending={act.isPending}
         onClose={() => setFinishOpen(false)}
         onConfirm={(text) => run(() => svc.finish(companyId, order.id, text, userName), () => setFinishOpen(false), 'Serviço concluído.')}
+      />
+      <ActionModal
+        open={approving !== null}
+        title="Aprovar adicional pela equipe"
+        description="Use quando o cliente autorizou fora do link (telefone, WhatsApp, presencial). Fica registrado no histórico."
+        confirmLabel="Aprovar"
+        noteLabel="Como o cliente autorizou (quem, meio, quando)"
+        requireNote
+        pending={act.isPending}
+        onClose={() => setApproving(null)}
+        onConfirm={(note) => run(() => svc.decideAdditional(companyId, order.id, approving!, true, note, userName), () => setApproving(null), 'Adicional aprovado.')}
       />
       <ActionModal
         open={rejecting !== null}

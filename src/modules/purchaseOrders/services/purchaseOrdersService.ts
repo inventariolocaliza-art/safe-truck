@@ -1,12 +1,13 @@
+import { DEMO_ENABLED } from '@/lib/demoAuth';
+import { db, must, profileNames, type Row } from '@/lib/db';
 import { quotesService } from '@/modules/quotes/services/quotesService';
 import { lineTotals, quoteTotals, round2 } from '@/modules/quotes/quoteMath';
 import type { PurchaseOrder, PurchaseOrderEvent } from '@/modules/purchaseOrders/types';
 import { canFinish, finalTotal, pendingAdditionals } from '@/modules/purchaseOrders/osMath';
 
 /**
- * shortcut: dados guardados no localStorage do navegador (por empresa) enquanto o banco não está
- * conectado. Ao conectar o Supabase, trocar o corpo destas funções pelas tabelas da migração
- * 0005_purchase_orders.sql (lá a numeração e o bloqueio de duplicidade são feitos no banco).
+ * Modo demonstração: OS no localStorage. Conectado: tabelas das migrações 0005 e 0019; toda escrita
+ * passa por funções do banco (generate_purchase_order, os_*), que conferem status e permissão.
  */
 
 interface Store {
@@ -50,7 +51,7 @@ function mutate(companyId: string, id: string, fn: (o: PurchaseOrder) => void) {
   return order;
 }
 
-export const purchaseOrdersService = {
+const localOrders = {
   async listOrders(companyId: string) {
     return [...load(companyId).orders].sort((a, b) => b.number.localeCompare(a.number));
   },
@@ -205,3 +206,110 @@ export const purchaseOrdersService = {
     return order;
   },
 };
+
+/* ---------- Banco (Supabase) ---------- */
+
+const ORDER_SELECT = '*, purchase_order_items(*), purchase_order_events(*), purchase_order_notes(*), purchase_order_additionals(*)';
+
+async function toOrders(rows: Row[]): Promise<PurchaseOrder[]> {
+  const names = await profileNames(rows.flatMap((r) => ((r.purchase_order_events ?? []) as Row[]).map((e) => e.user_id)));
+  const byDate = (key: string) => (a: Row, b: Row) => String(a[key]).localeCompare(String(b[key]));
+  return rows.map((r) => ({
+    id: r.id,
+    number: r.number,
+    companyId: r.company_id,
+    companyName: '',
+    quoteId: r.quote_id,
+    quoteNumber: r.quote_number,
+    quoteTitle: r.quote_title,
+    customerId: r.customer_id,
+    customerName: r.customer_name,
+    customerEmail: r.customer_email ?? '',
+    paymentTerms: r.payment_terms,
+    deliveryTerms: r.delivery_terms,
+    items: ((r.purchase_order_items ?? []) as Row[]).sort((a, b) => a.position - b.position).map((i) => ({
+      id: i.id, quoteItemId: i.quote_item_id, kind: i.kind, description: i.description, unit: i.unit,
+      quantity: Number(i.quantity), unitPrice: Number(i.unit_price), discountPct: Number(i.discount_pct), total: Number(i.total),
+    })),
+    gross: Number(r.gross),
+    discounts: Number(r.discounts),
+    total: Number(r.total),
+    status: r.status,
+    cancelReason: r.cancel_reason,
+    createdAt: r.created_at,
+    createdBy: r.created_by_name,
+    history: ((r.purchase_order_events ?? []) as Row[]).sort(byDate('created_at')).map((e) => ({
+      id: e.id, at: e.created_at, userName: names.get(e.user_id) ?? 'Usuário', action: e.action, summary: e.summary, details: e.details ?? [],
+    })),
+    notes: ((r.purchase_order_notes ?? []) as Row[]).sort(byDate('created_at')).map((n) => ({ id: n.id, at: n.created_at, userName: n.user_name, text: n.text })),
+    additionals: ((r.purchase_order_additionals ?? []) as Row[]).sort(byDate('requested_at')).map((a) => ({
+      id: a.id, description: a.description, justification: a.justification, amount: Number(a.amount), status: a.status,
+      requestedBy: a.requested_by_name, requestedAt: a.requested_at, decidedBy: a.decided_by_name, decidedAt: a.decided_at, decisionNote: a.decision_note,
+    })),
+    startedAt: r.started_at,
+    finishedAt: r.finished_at,
+    finishedBy: r.finished_by_name,
+    finalNotes: r.final_notes,
+  }));
+}
+
+const dbOrders: typeof localOrders = {
+  async listOrders(companyId) {
+    return toOrders(await must(db.from('purchase_orders').select(ORDER_SELECT).eq('company_id', companyId).order('created_at', { ascending: false })));
+  },
+
+  async getOrder(companyId, id) {
+    const r = await must<Row | null>(db.from('purchase_orders').select(ORDER_SELECT).eq('company_id', companyId).eq('id', id).maybeSingle());
+    if (!r) throw new Error('OS não encontrada.');
+    return (await toOrders([r]))[0];
+  },
+
+  async getActiveByQuote(companyId, quoteId) {
+    const r = await must<Row | null>(
+      db.from('purchase_orders').select(ORDER_SELECT).eq('company_id', companyId).eq('quote_id', quoteId).neq('status', 'cancelled').maybeSingle(),
+    );
+    return r ? (await toOrders([r]))[0] : null;
+  },
+
+  // Número, duplicidade, itens congelados e histórico: generate_purchase_order (numa transação).
+  async generateFromQuote(companyId, _companyName, quoteId) {
+    const id = await must<string>(db.rpc('generate_purchase_order', { p_quote_id: quoteId }));
+    return dbOrders.getOrder(companyId, id);
+  },
+
+  async deleteOrder(_companyId, id) {
+    await must(db.rpc('delete_purchase_order', { p_order_id: id }));
+  },
+
+  async startExecution(companyId, id) {
+    await must(db.rpc('os_start', { p_order_id: id }));
+    return dbOrders.getOrder(companyId, id);
+  },
+
+  async addNote(companyId, id, text) {
+    await must(db.rpc('os_add_note', { p_order_id: id, p_text: text }));
+    return dbOrders.getOrder(companyId, id);
+  },
+
+  async requestAdditional(companyId, id, input) {
+    await must(db.rpc('os_request_additional', { p_order_id: id, p_description: input.description, p_justification: input.justification, p_amount: input.amount }));
+    return dbOrders.getOrder(companyId, id);
+  },
+
+  async decideAdditional(companyId, id, additionalId, approve, note) {
+    await must(db.rpc('os_decide_additional', { p_additional_id: additionalId, p_approve: approve, p_note: note }));
+    return dbOrders.getOrder(companyId, id);
+  },
+
+  async finish(companyId, id, finalNotes) {
+    await must(db.rpc('os_finish', { p_order_id: id, p_final_notes: finalNotes }));
+    return dbOrders.getOrder(companyId, id);
+  },
+
+  async cancelOrder(companyId, id, reason) {
+    await must(db.rpc('cancel_purchase_order', { p_order_id: id, p_reason: reason }));
+    return dbOrders.getOrder(companyId, id);
+  },
+};
+
+export const purchaseOrdersService: typeof localOrders = DEMO_ENABLED ? localOrders : dbOrders;
