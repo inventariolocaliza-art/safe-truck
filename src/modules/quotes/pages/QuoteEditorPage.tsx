@@ -85,7 +85,6 @@ export function QuoteEditorPage() {
     queryFn: () => quotesService.listCustomers(companyId),
     enabled: Boolean(companyId),
   });
-  const selectedCustomer = customers.find((c) => c.id === draft?.customerId);
 
   const quote = quoteQuery.data;
   const { data: order, isLoading: orderLoading } = useQuery({
@@ -94,6 +93,7 @@ export function QuoteEditorPage() {
     enabled: Boolean(companyId && id) && quote?.status === 'approved',
   });
   const [draft, setDraft] = useState<QuoteDraft | null>(isNew ? emptyDraft() : null);
+  const selectedCustomer = customers.find((c) => c.id === draft?.customerId);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [linkSend, setLinkSend] = useState<{ href: string; channel: SendChannel } | null>(null);
 
