@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { settingsService, type SupplierRow } from '@/modules/settings/services/settingsService';
 import { formatCpfCnpj, onlyDigits } from '@/utils/formatters';
+import { useCnpjLookup } from '@/hooks/useCnpjLookup';
 
 const supplierSchema = z.object({
   name: z.string().min(2, 'Informe a razão social ou nome.'),
@@ -64,6 +65,16 @@ export function SuppliersTab() {
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao salvar fornecedor.'),
   });
+
+  // Só preenche o que veio da Receita; e-mail e telefone já digitados são mantidos.
+  const cnpj = useCnpjLookup();
+  const lookupCnpj = (value: string) =>
+    cnpj.lookup(value, () => form.getValues('document'), (d) => {
+      form.setValue('name', d.legalName, { shouldValidate: true });
+      form.setValue('trade_name', d.tradeName);
+      if (!form.getValues('email') && d.email) form.setValue('email', d.email);
+      if (!form.getValues('phone') && d.phone) form.setValue('phone', d.phone);
+    });
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -224,13 +235,20 @@ export function SuppliersTab() {
             </div>
             <div>
               <label className="erp-label">CNPJ / CPF *</label>
-              <input
-                className="erp-input"
-                placeholder="00.000.000/0001-00"
-                {...form.register('document', {
-                  onChange: (e) => form.setValue('document', formatCpfCnpj(e.target.value)),
-                })}
-              />
+              <div className="relative">
+                <input
+                  className="erp-input"
+                  placeholder="00.000.000/0001-00"
+                  {...form.register('document', {
+                    onChange: (e) => {
+                      form.setValue('document', formatCpfCnpj(e.target.value));
+                      const digits = onlyDigits(e.target.value);
+                      if (digits !== onlyDigits(editing?.document ?? '')) void lookupCnpj(digits);
+                    },
+                  })}
+                />
+                {cnpj.busy && <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-brand-600" />}
+              </div>
               {form.formState.errors.document && (
                 <p className="mt-1 text-xs text-red-600">{form.formState.errors.document.message}</p>
               )}

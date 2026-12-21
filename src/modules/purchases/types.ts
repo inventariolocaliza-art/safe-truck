@@ -65,7 +65,7 @@ export interface PurchaseOrderRef {
   number: string;
   label: string;
   /** Por código do produto: o orçamento usa o catálogo, o estoque usa stock_products. */
-  items: { code: string; quantity: number }[];
+  items: { code: string; description: string; quantity: number }[];
 }
 
 export const PURCHASE_STATUS_LABEL: Record<PurchaseStatus, string> = {

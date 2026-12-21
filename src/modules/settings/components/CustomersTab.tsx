@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { settingsService, type CustomerRow } from '@/modules/settings/services/settingsService';
 import { formatCpfCnpj, formatCurrencyBRL, onlyDigits } from '@/utils/formatters';
+import { useCnpjLookup, type CnpjData } from '@/hooks/useCnpjLookup';
 
 const customerSchema = z.object({
   person_type: z.enum(['PF', 'PJ']),
@@ -38,37 +39,6 @@ const customerSchema = z.object({
 type CustomerForm = z.infer<typeof customerSchema>;
 const emptyAddress = { zip: '', street: '', number: '', district: '', city: '', state: '' };
 
-type CnpjData = {
-  razao_social: string;
-  nome_fantasia: string | null;
-  email: string | null;
-  ddd_telefone_1: string | null;
-  descricao_situacao_cadastral: string;
-};
-
-// dados públicos da Receita via BrasilAPI (gratuita, sem chave)
-async function fetchCnpj(cnpj: string): Promise<CnpjData> {
-  try {
-    const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
-    if (res.ok) return await res.json();
-    if (res.status === 404) throw new Error('CNPJ não encontrado na Receita.');
-  } catch (err) {
-    if (err instanceof Error && err.message.startsWith('CNPJ não')) throw err;
-    // BrasilAPI cai/limita com frequência (vira "Failed to fetch" sem CORS): tenta a CNPJá
-  }
-  const res = await fetch(`https://open.cnpja.com/office/${cnpj}`).catch(() => null);
-  if (!res?.ok) throw new Error(res?.status === 404 ? 'CNPJ não encontrado na Receita.' : 'Consulta de CNPJ indisponível agora. Preencha manualmente.');
-  const d = await res.json();
-  const phone = d.phones?.[0];
-  return {
-    razao_social: d.company?.name ?? '',
-    nome_fantasia: d.alias ?? null,
-    email: d.emails?.[0]?.address ?? null,
-    ddd_telefone_1: phone ? `${phone.area}${phone.number}` : null,
-    descricao_situacao_cadastral: String(d.status?.text ?? '').toUpperCase(),
-  };
-}
-
 export function CustomersTab() {
   const { activeCompany, hasPermission } = useCompany();
   const toast = useToast();
@@ -76,7 +46,6 @@ export function CustomersTab() {
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerRow | null>(null);
-  const [lookingUp, setLookingUp] = useState(false);
 
   const canCreate = hasPermission('settings', 'create');
   const canUpdate = hasPermission('settings', 'update');
@@ -112,25 +81,19 @@ export function CustomersTab() {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao salvar cliente.'),
   });
 
-  const lookupCnpj = async (cnpj: string) => {
-    setLookingUp(true);
-    try {
-      const d = await fetchCnpj(cnpj);
-      if (onlyDigits(form.getValues('document')) !== cnpj) return; // usuário mudou o número durante a consulta
+  // Só preenche o que veio da Receita; e-mail, telefone e endereço já digitados são mantidos.
+  const cnpj = useCnpjLookup();
+  const lookupCnpj = (value: string) =>
+    cnpj.lookup(value, () => form.getValues('document'), (d) => {
       form.setValue('person_type', 'PJ');
-      form.setValue('name', d.razao_social, { shouldValidate: true });
-      form.setValue('trade_name', d.nome_fantasia ?? '');
-      if (!form.getValues('email') && d.email) form.setValue('email', d.email.toLowerCase());
-      if (!form.getValues('phone') && d.ddd_telefone_1) form.setValue('phone', d.ddd_telefone_1);
-      if (d.descricao_situacao_cadastral !== 'ATIVA') {
-        toast.error(`Atenção: CNPJ com situação ${d.descricao_situacao_cadastral} na Receita.`);
+      form.setValue('name', d.legalName, { shouldValidate: true });
+      form.setValue('trade_name', d.tradeName);
+      if (!form.getValues('email') && d.email) form.setValue('email', d.email);
+      if (!form.getValues('phone') && d.phone) form.setValue('phone', d.phone);
+      for (const k of Object.keys(d.address) as Array<keyof CnpjData['address']>) {
+        if (!form.getValues(`address.${k}`) && d.address[k]) form.setValue(`address.${k}`, d.address[k]);
       }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Erro ao consultar CNPJ.');
-    } finally {
-      setLookingUp(false);
-    }
-  };
+    });
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -298,11 +261,11 @@ export function CustomersTab() {
                     onChange: (e) => {
                       form.setValue('document', formatCpfCnpj(e.target.value));
                       const digits = onlyDigits(e.target.value);
-                      if (digits.length === 14 && !editing) void lookupCnpj(digits);
+                      if (digits !== onlyDigits(editing?.document ?? '')) void lookupCnpj(digits);
                     },
                   })}
                 />
-                {lookingUp && (
+                {cnpj.busy && (
                   <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-brand-600" />
                 )}
               </div>

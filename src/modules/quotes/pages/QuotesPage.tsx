@@ -53,6 +53,8 @@ export function QuotesPage() {
       const order = parseLocalizaOrder(await readPdfRows(file));
       const dup = quotes.find((q) => q.clientOrder === order.orderNumber);
       if (dup) throw new Error(`O pedido ${order.orderNumber} já foi importado no orçamento ${dup.number}.`);
+      // Mantém o vínculo com o catálogo pelo código do PDF: é por ele que a compra casa com o Estoque.
+      const catalog = await quotesService.listCatalog(companyId);
       const customer = (await quotesService.listCustomers(companyId)).find((c) => c.document?.replace(/\D/g, '') === order.customerDocument);
       const notes = [
         `Pedido de compra Localiza ${order.orderNumber}${order.orderDate ? ` de ${formatDateBR(`${order.orderDate}T12:00:00`)}` : ''}.`,
@@ -76,7 +78,7 @@ export function QuotesPage() {
           const gross = i.quantity * i.unitPrice;
           return {
             id: crypto.randomUUID(),
-            catalogItemId: null,
+            catalogItemId: catalog.find((c) => c.code === i.code)?.id ?? null,
             kind: i.kind,
             description: i.description,
             unit: i.unit,

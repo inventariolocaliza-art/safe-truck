@@ -7,6 +7,7 @@ import { Building2, Loader2, LogOut } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/contexts/CompanyContext';
 import { formatCnpj, onlyDigits } from '@/utils/formatters';
+import { useCnpjLookup } from '@/hooks/useCnpjLookup';
 
 const groupSetupSchema = z
   .object({
@@ -39,6 +40,7 @@ export function CompanyOnboardingPage() {
     register,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors },
   } = useForm<GroupSetupValues>({
     resolver: zodResolver(groupSetupSchema),
@@ -47,6 +49,15 @@ export function CompanyOnboardingPage() {
       safeLegalName: 'Safe Truck Ltda',
     },
   });
+
+  // Razão social vem da Receita ao completar o CNPJ; e-mail só se o campo estiver vazio.
+  const elevaLookup = useCnpjLookup();
+  const safeLookup = useCnpjLookup();
+  const fillFromCnpj = (prefix: 'eleva' | 'safe', value: string) =>
+    (prefix === 'eleva' ? elevaLookup : safeLookup).lookup(value, () => getValues(`${prefix}Cnpj`), (d) => {
+      setValue(`${prefix}LegalName`, d.legalName, { shouldValidate: true });
+      if (!getValues(`${prefix}Email`) && d.email) setValue(`${prefix}Email`, d.email, { shouldValidate: true });
+    });
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -144,10 +155,13 @@ export function CompanyOnboardingPage() {
                     placeholder="00.000.000/0001-00"
                     className="erp-input"
                     {...register('elevaCnpj', {
-                      onChange: (e) =>
-                        setValue('elevaCnpj', formatCnpj(e.target.value), { shouldValidate: true }),
+                      onChange: (e) => {
+                        setValue('elevaCnpj', formatCnpj(e.target.value), { shouldValidate: true });
+                        void fillFromCnpj('eleva', e.target.value);
+                      },
                     })}
                   />
+                  {elevaLookup.busy && <p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><Loader2 className="h-3 w-3 animate-spin" /> Consultando CNPJ…</p>}
                   {errors.elevaCnpj && (
                     <p className="mt-1 text-xs text-red-600">{errors.elevaCnpj.message}</p>
                   )}
@@ -203,10 +217,13 @@ export function CompanyOnboardingPage() {
                     placeholder="00.000.000/0001-00"
                     className="erp-input"
                     {...register('safeCnpj', {
-                      onChange: (e) =>
-                        setValue('safeCnpj', formatCnpj(e.target.value), { shouldValidate: true }),
+                      onChange: (e) => {
+                        setValue('safeCnpj', formatCnpj(e.target.value), { shouldValidate: true });
+                        void fillFromCnpj('safe', e.target.value);
+                      },
                     })}
                   />
+                  {safeLookup.busy && <p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><Loader2 className="h-3 w-3 animate-spin" /> Consultando CNPJ…</p>}
                   {errors.safeCnpj && (
                     <p className="mt-1 text-xs text-red-600">{errors.safeCnpj.message}</p>
                   )}

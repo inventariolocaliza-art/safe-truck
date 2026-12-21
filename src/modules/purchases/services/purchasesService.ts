@@ -40,17 +40,29 @@ async function load(companyId: string): Promise<Store> {
 
 /** Produtos de cada orçamento aprovado (pedido), somados por código; serviços não entram. */
 async function approvedOrders(companyId: string) {
-  const [quotes, catalog] = await Promise.all([quotesService.listQuotes(companyId), quotesService.listCatalog(companyId)]);
+  const [quotes, catalog, products] = await Promise.all([
+    quotesService.listQuotes(companyId),
+    quotesService.listCatalog(companyId),
+    inventoryService.listProducts(companyId),
+  ]);
   const codeOf = new Map(catalog.map((c) => [c.id, c.code]));
+  const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+  // Itens avulsos (ex.: importados do PDF da Localiza) não têm vínculo com o catálogo: casa pelo nome no Estoque.
+  const codeByName = new Map(products.filter((p) => p.isActive).map((p) => [norm(p.name), p.code]));
   return quotes
     .filter((q) => q.status === 'approved')
     .map((q) => {
-      const byCode = new Map<string, number>();
+      const byKey = new Map<string, { code: string; description: string; quantity: number }>();
       for (const i of q.items) {
-        const code = i.kind === 'product' && i.catalogItemId ? codeOf.get(i.catalogItemId) : undefined;
-        if (code) byCode.set(code, (byCode.get(code) ?? 0) + i.quantity);
+        if (i.kind !== 'product') continue;
+        // code '' = produto sem correspondente no Estoque; a tela avisa pelo nome.
+        const code = (i.catalogItemId && codeOf.get(i.catalogItemId)) || codeByName.get(norm(i.description)) || '';
+        const key = code || `?${norm(i.description)}`;
+        const cur = byKey.get(key) ?? { code, description: i.description, quantity: 0 };
+        cur.quantity += i.quantity;
+        byKey.set(key, cur);
       }
-      return { quote: q, items: [...byCode].map(([code, quantity]) => ({ code, quantity })) };
+      return { quote: q, items: [...byKey.values()] };
     });
 }
 

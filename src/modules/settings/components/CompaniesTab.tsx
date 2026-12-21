@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { settingsService } from '@/modules/settings/services/settingsService';
 import { getCompanyLogo } from '@/utils/companyBrand';
 import { formatCnpj, onlyDigits } from '@/utils/formatters';
+import { useCnpjLookup } from '@/hooks/useCnpjLookup';
 import type { CompanyRow } from '@/types/common';
 
 const companyEditSchema = z.object({
@@ -35,6 +36,16 @@ export function CompaniesTab() {
   const form = useForm<CompanyEditForm>({
     resolver: zodResolver(companyEditSchema),
   });
+
+  // CNPJ trocado: razão social e fantasia vêm da Receita; e-mail e telefone já digitados são mantidos.
+  const cnpj = useCnpjLookup();
+  const lookupCnpj = (value: string) =>
+    cnpj.lookup(value, () => form.getValues('cnpj'), (d) => {
+      form.setValue('legal_name', d.legalName, { shouldValidate: true });
+      if (d.tradeName) form.setValue('trade_name', d.tradeName, { shouldValidate: true });
+      if (!form.getValues('email') && d.email) form.setValue('email', d.email);
+      if (!form.getValues('phone') && d.phone) form.setValue('phone', d.phone);
+    });
 
   const openEdit = (company: CompanyRow) => {
     setEditing(company);
@@ -174,12 +185,19 @@ export function CompaniesTab() {
             </div>
             <div>
               <label className="erp-label">CNPJ *</label>
-              <input
-                className="erp-input"
-                {...form.register('cnpj', {
-                  onChange: (e) => form.setValue('cnpj', formatCnpj(e.target.value)),
-                })}
-              />
+              <div className="relative">
+                <input
+                  className="erp-input"
+                  {...form.register('cnpj', {
+                    onChange: (e) => {
+                      form.setValue('cnpj', formatCnpj(e.target.value));
+                      const digits = onlyDigits(e.target.value);
+                      if (digits !== onlyDigits(editing?.cnpj ?? '')) void lookupCnpj(digits);
+                    },
+                  })}
+                />
+                {cnpj.busy && <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-brand-600" />}
+              </div>
               {form.formState.errors.cnpj && (
                 <p className="mt-1 text-xs text-red-600">{form.formState.errors.cnpj.message}</p>
               )}

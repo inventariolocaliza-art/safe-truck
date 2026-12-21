@@ -194,11 +194,11 @@ export function PurchaseEditorPage() {
     // Pedido usa o catálogo de orçamentos; casa com o Estoque pelo código do produto.
     const missing: string[] = [];
     const items = order.items.flatMap((oi) => {
-      const p = products.find((x) => x.code === oi.code && x.isActive);
-      if (!p) missing.push(oi.code);
+      const p = oi.code ? products.find((x) => x.code === oi.code && x.isActive) : undefined;
+      if (!p) missing.push(oi.code ? `${oi.code} (${oi.description})` : oi.description);
       return p ? [itemFromProduct(p, oi.quantity, stock[p.id])] : [];
     });
-    if (missing.length) toast.error(`Sem produto no Estoque com o código: ${missing.join(', ')}. Cadastre-o para incluir.`);
+    if (missing.length) toast.error(`Sem produto correspondente no Estoque: ${missing.join(', ')}. Cadastre-o (mesmo código ou nome) para incluir.`);
     else if (!items.length) toast.error('O pedido não tem produtos de estoque (só serviços).');
     set({ orderId: order.id, orderNumber: order.number, items });
   };
