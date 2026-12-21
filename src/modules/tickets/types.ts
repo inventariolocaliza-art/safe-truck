@@ -1,8 +1,5 @@
 import type { HistoryEntry } from '@/modules/financial/types';
 
-export type FuelLevel = 'reserva' | '1/4' | '1/2' | '3/4' | 'cheio';
-export const FUEL_LEVELS: FuelLevel[] = ['reserva', '1/4', '1/2', '3/4', 'cheio'];
-
 /** Checklist de entrada: o que a recepção registra ao receber o veículo. */
 export interface TicketChecklist {
   customerId: string | null;
@@ -13,8 +10,6 @@ export interface TicketChecklist {
   vehicleBrand: string;
   vehicleModel: string;
   vehicleYear: string;
-  odometer: number;
-  fuelLevel: FuelLevel;
   generalCondition: string;
   damages: string;
   customerReport: string;

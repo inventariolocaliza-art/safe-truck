@@ -43,8 +43,6 @@ function toTicket(r: Row, purchases: Ticket['purchases']): Ticket {
     vehicleBrand: r.vehicle_brand,
     vehicleModel: r.vehicle_model,
     vehicleYear: r.vehicle_year,
-    odometer: r.odometer,
-    fuelLevel: r.fuel_level,
     generalCondition: r.general_condition,
     damages: r.damages,
     customerReport: r.customer_report,
@@ -108,7 +106,6 @@ function toTicket(r: Row, purchases: Ticket['purchases']): Ticket {
 function checkChecklist(c: TicketChecklist) {
   if (c.customerName.trim().length < 2) throw new Error('Informe o cliente.');
   if (!isValidPlate(c.vehiclePlate)) throw new Error('Placa inválida. Use ABC1234 ou ABC1D23.');
-  if (!(c.odometer >= 0)) throw new Error('Informe a quilometragem de entrada.');
   if (c.customerReport.trim().length < 3) throw new Error('Registre o relato do cliente.');
   const problems = checklistProblems(c);
   if (problems.length) throw new Error(problems.join(' '));
@@ -123,8 +120,6 @@ const checklistRow = async (companyId: string, c: TicketChecklist) => ({
   vehicle_brand: c.vehicleBrand.trim(),
   vehicle_model: c.vehicleModel.trim(),
   vehicle_year: c.vehicleYear.trim(),
-  odometer: Math.round(c.odometer),
-  fuel_level: c.fuelLevel,
   general_condition: c.generalCondition.trim(),
   damages: c.damages.trim(),
   customer_report: c.customerReport.trim(),

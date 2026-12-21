@@ -19,7 +19,7 @@ import { localToday } from '@/modules/inventory/services/inventoryService';
 import { formatPlate, normalizePlate } from '@/modules/fleet/services/fleetService';
 import { ticketsService } from '@/modules/tickets/services/ticketsService';
 import { ticketFinalTotal, type TicketStatus } from '@/modules/tickets/ticketStatus';
-import { DEFAULT_TEST_ITEMS, ENTRY_PHOTOS, FUEL_LEVELS, blankInspection, type InspectionItem, type TestItem, type Ticket, type TicketChecklist } from '@/modules/tickets/types';
+import { DEFAULT_TEST_ITEMS, ENTRY_PHOTOS, blankInspection, type InspectionItem, type TestItem, type Ticket, type TicketChecklist } from '@/modules/tickets/types';
 import { TicketStatusBadge, statusOf } from '@/modules/tickets/pages/TicketsPage';
 import { formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 
@@ -34,8 +34,6 @@ const emptyChecklist = (): TicketChecklist => ({
   vehicleBrand: '',
   vehicleModel: '',
   vehicleYear: '',
-  odometer: 0,
-  fuelLevel: '1/2',
   generalCondition: '',
   damages: '',
   customerReport: '',
@@ -47,7 +45,7 @@ const emptyChecklist = (): TicketChecklist => ({
 const toChecklist = (t: Ticket): TicketChecklist => ({
   customerId: t.customerId, customerName: t.customerName, customerPhone: t.customerPhone, customerEmail: t.customerEmail,
   vehiclePlate: t.vehiclePlate, vehicleBrand: t.vehicleBrand, vehicleModel: t.vehicleModel, vehicleYear: t.vehicleYear,
-  odometer: t.odometer, fuelLevel: t.fuelLevel, generalCondition: t.generalCondition, damages: t.damages,
+  generalCondition: t.generalCondition, damages: t.damages,
   customerReport: t.customerReport, photos: t.photos, entryPhotos: t.entryPhotos,
   inspection: t.inspection.length ? t.inspection : blankInspection(),
 });
@@ -199,30 +197,8 @@ function ChecklistForm({ value, onChange, companyId }: { value: TicketChecklist;
       <Field label="Telefone" id="t-phone">
         <input id="t-phone" type="tel" value={value.customerPhone} onChange={(e) => set({ customerPhone: e.target.value })} className="erp-input" />
       </Field>
-      <Field label="E-mail" id="t-email">
-        <input id="t-email" type="email" value={value.customerEmail} onChange={(e) => set({ customerEmail: e.target.value })} className="erp-input" />
-      </Field>
       <Field label="Placa *" id="t-plate">
         <input id="t-plate" value={formatPlate(value.vehiclePlate)} onChange={(e) => set({ vehiclePlate: normalizePlate(e.target.value).slice(0, 7) })} placeholder="ABC1D23" className="erp-input font-mono uppercase" />
-      </Field>
-      <Field label="Marca" id="t-brand">
-        <input id="t-brand" value={value.vehicleBrand} onChange={(e) => set({ vehicleBrand: e.target.value })} className="erp-input" />
-      </Field>
-      <Field label="Modelo" id="t-model">
-        <input id="t-model" value={value.vehicleModel} onChange={(e) => set({ vehicleModel: e.target.value })} className="erp-input" />
-      </Field>
-      <Field label="Ano" id="t-year">
-        <input id="t-year" value={value.vehicleYear} onChange={(e) => set({ vehicleYear: e.target.value })} placeholder="2022" className="erp-input" />
-      </Field>
-      <Field label="Quilometragem *" id="t-km">
-        <input id="t-km" inputMode="numeric" value={value.odometer || ''} onChange={(e) => set({ odometer: Number(e.target.value.replace(/\D/g, '')) })} className="erp-input" />
-      </Field>
-      <Field label="Combustível *" id="t-fuel">
-        <select id="t-fuel" value={value.fuelLevel} onChange={(e) => set({ fuelLevel: e.target.value as TicketChecklist['fuelLevel'] })} className="erp-input">
-          {FUEL_LEVELS.map((f) => (
-            <option key={f} value={f}>{f}</option>
-          ))}
-        </select>
       </Field>
       <Field label="Condições gerais" id="t-cond" wide>
         <textarea id="t-cond" rows={2} value={value.generalCondition} onChange={(e) => set({ generalCondition: e.target.value })} className="erp-input" />
@@ -439,8 +415,6 @@ export function TicketPage() {
                 ['Cliente', t.customerName],
                 ['Contato', [t.customerPhone, t.customerEmail].filter(Boolean).join(' · ') || '—'],
                 ['Veículo', `${formatPlate(t.vehiclePlate)} · ${[t.vehicleBrand, t.vehicleModel, t.vehicleYear].filter(Boolean).join(' ') || '—'}`],
-                ['Quilometragem', `${t.odometer.toLocaleString('pt-BR')} km`],
-                ['Combustível', t.fuelLevel],
                 ['Condições gerais', t.generalCondition || '—'],
                 ['Avarias', t.damages || '—'],
                 ['Relato do cliente', t.customerReport],
@@ -642,7 +616,7 @@ export function TicketPage() {
                   <Plus className="h-4 w-4" />
                 </button>
               </div>
-              <input aria-label="Km no teste" inputMode="numeric" placeholder={`Km no teste (entrada: ${t.odometer.toLocaleString('pt-BR')})`} value={test.odometer} onChange={(e) => setTest({ ...test, odometer: e.target.value.replace(/\D/g, '') })} className="erp-input" />
+              <input aria-label="Km no teste" inputMode="numeric" placeholder="Km no teste" value={test.odometer} onChange={(e) => setTest({ ...test, odometer: e.target.value.replace(/\D/g, '') })} className="erp-input" />
               <textarea aria-label="Pendências e observações" rows={2} placeholder="Pendências e observações (obrigatório se reprovar)" value={test.notes} onChange={(e) => setTest({ ...test, notes: e.target.value })} className="erp-input" />
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={busy} onClick={() => run(() => ticketsService.recordTest(t.id, test.items, Number(test.odometer), true, test.notes), 'Teste aprovado.')} className="erp-btn-primary bg-emerald-600 hover:bg-emerald-700">

@@ -4,6 +4,9 @@ ALTER TABLE public.service_tickets
   ADD COLUMN IF NOT EXISTS entry_photos jsonb NOT NULL DEFAULT '{}'::jsonb,
   ADD COLUMN IF NOT EXISTS inspection jsonb NOT NULL DEFAULT '[]'::jsonb;
 
+-- Quilometragem e combustível saíram do checklist (agora vão por foto do odômetro).
+ALTER TABLE public.service_tickets ALTER COLUMN odometer DROP NOT NULL, ALTER COLUMN fuel_level DROP NOT NULL;
+
 CREATE OR REPLACE FUNCTION public.service_tickets_entry_check()
 RETURNS trigger LANGUAGE plpgsql SET search_path = public
 AS $$
