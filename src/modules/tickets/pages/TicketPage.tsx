@@ -680,9 +680,53 @@ export function TicketPage() {
               </p>
 
               {t.boletoNumber ? (
-                <p>Boleto: {t.boletoBank} · nosso número {t.boletoNumber} · vence {t.boletoDue ? formatDateBR(`${t.boletoDue}T12:00:00`) : '—'}</p>
+                <div className="space-y-2">
+                  <p>
+                    Boleto: {t.boletoBank} · nosso número {t.boletoNumber} · vence {t.boletoDue ? formatDateBR(`${t.boletoDue}T12:00:00`) : '—'}
+                    {t.boletoStatus === 'PAID' && <span className="ml-1 font-medium text-emerald-700 dark:text-emerald-300">· pago</span>}
+                  </p>
+                  {t.boletoProvider === 'c6' && (
+                    <div className="flex flex-wrap gap-2">
+                      {t.boletoLine && (
+                        <button type="button" onClick={() => void navigator.clipboard.writeText(t.boletoLine!).then(() => toast.success('Linha digitável copiada.'))} className="erp-btn-secondary px-2 py-1 text-xs">
+                          Copiar linha digitável
+                        </button>
+                      )}
+                      {t.boletoPix && (
+                        <button type="button" onClick={() => void navigator.clipboard.writeText(t.boletoPix!).then(() => toast.success('Pix copia e cola copiado.'))} className="erp-btn-secondary px-2 py-1 text-xs">
+                          Copiar Pix
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => run(async () => { const pdf = await ticketsService.c6Boleto('pdf', t.id); window.open(URL.createObjectURL(pdf!), '_blank'); })}
+                        className="erp-btn-secondary px-2 py-1 text-xs"
+                      >
+                        Baixar PDF
+                      </button>
+                      {t.boletoStatus !== 'PAID' && !closed && can('financial', 'update') && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => window.confirm('Cancelar este boleto no C6 Bank? Ele deixa de poder ser pago.') && run(() => ticketsService.c6Boleto('cancel', t.id), 'Boleto cancelado no C6.')}
+                          className="erp-btn-secondary px-2 py-1 text-xs text-red-700 dark:text-red-400"
+                        >
+                          Cancelar boleto
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               ) : (
                 !closed && can('financial', 'update') && (
+                  <div className="space-y-2">
+                  <button type="button" disabled={busy || t.receivable.status !== 'open'} onClick={() => run(() => ticketsService.c6Boleto('issue', t.id), 'Boleto C6 emitido.')} className="erp-btn-primary">
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wallet className="h-4 w-4" />}
+                    Emitir boleto C6 (com Pix)
+                  </button>
+                  <details className="text-xs text-slate-500">
+                    <summary className="cursor-pointer">Boleto de outro banco (registrar à mão)</summary>
                   <form
                     className="grid grid-cols-1 gap-2 sm:grid-cols-4"
                     onSubmit={(e) => {
@@ -695,6 +739,8 @@ export function TicketPage() {
                     <input aria-label="Vencimento do boleto" type="date" value={boleto.due} onChange={(e) => setBoleto({ ...boleto, due: e.target.value })} className="erp-input" />
                     <button type="submit" disabled={busy} className="erp-btn-secondary">Registrar boleto</button>
                   </form>
+                  </details>
+                  </div>
                 )
               )}
 

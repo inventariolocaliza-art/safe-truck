@@ -132,6 +132,11 @@ export interface Ticket extends TicketChecklist, TicketLinks {
   boletoBank: string | null;
   boletoNumber: string | null;
   boletoDue: string | null;
+  /** 'c6' quando emitido pela API do C6; nulo quando registrado à mão. */
+  boletoProvider: 'c6' | null;
+  boletoLine: string | null;
+  boletoPix: string | null;
+  boletoStatus: string | null;
   finishedAt: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;

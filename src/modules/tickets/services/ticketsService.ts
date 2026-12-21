@@ -1,5 +1,6 @@
 import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { db, must, type Row } from '@/lib/db';
+import { supabase } from '@/lib/supabase';
 import { uploadPhoto } from '@/lib/storageImage';
 import { isValidPlate, normalizePlate } from '@/modules/fleet/services/fleetService';
 import { checklistProblems, type Quotation, type TestItem, type Ticket, type TicketChecklist } from '@/modules/tickets/types';
@@ -65,6 +66,10 @@ function toTicket(r: Row, purchases: Ticket['purchases']): Ticket {
     boletoBank: r.boleto_bank,
     boletoNumber: r.boleto_number,
     boletoDue: r.boleto_due,
+    boletoProvider: r.boleto_provider === 'c6' ? 'c6' : null,
+    boletoLine: r.boleto_line,
+    boletoPix: r.boleto_pix,
+    boletoStatus: r.boleto_status,
     finishedAt: r.finished_at,
     cancelledAt: r.cancelled_at,
     cancelReason: r.cancel_reason,
@@ -187,6 +192,17 @@ export const ticketsService = {
     rpc('ticket_send_to_finance', { p_ticket_id: id, p_category_id: categoryId || null, p_due_date: dueDate || null }),
   registerBoleto: (id: string, bank: string, number: string, due: string) =>
     rpc('ticket_register_boleto', { p_ticket_id: id, p_bank: bank, p_number: number, p_due: due || null }),
+  /** Boleto C6: a função da Vercel fala com o banco usando o certificado; aqui só vai o token do usuário. */
+  async c6Boleto(action: 'issue' | 'cancel' | 'pdf', ticketId: string): Promise<Blob | null> {
+    const { data } = await supabase.auth.getSession();
+    const res = await fetch('/api/c6-boleto', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token ?? ''}` },
+      body: JSON.stringify({ action, ticketId }),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? 'Não foi possível falar com o C6 Bank.');
+    return action === 'pdf' ? res.blob() : null;
+  },
   linkInvoice: (id: string, invoiceId: string) => rpc('ticket_link_invoice', { p_ticket_id: id, p_invoice_id: invoiceId }),
   finish: (id: string) => rpc('ticket_finish', { p_ticket_id: id }),
   cancel: (id: string, reason: string) => rpc('ticket_cancel', { p_ticket_id: id, p_reason: reason }),
