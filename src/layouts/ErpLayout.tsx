@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Building2,
   ClipboardList,
@@ -16,6 +16,7 @@ import {
   ShoppingCart,
   Sun,
   Truck,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -48,6 +49,17 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Configurações', to: '/configuracoes', icon: Settings, module: 'settings', phase: 3, description: 'Empresa, usuários e perfis' },
 ];
 
+// App instalado (APK/PWA): só Operação e Equipe. `?app` força o modo no navegador, para testar no computador.
+const IS_APP =
+  window.matchMedia('(display-mode: standalone)').matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+  new URLSearchParams(window.location.search).has('app');
+
+const APP_TABS = [
+  { label: 'Operação', hint: 'Orçamentos', to: '/orcamentos', icon: FileText, module: 'quotes' as PermissionModule },
+  { label: 'Equipe', hint: 'Despesas', to: '/despesas', icon: Users, module: 'expenses' as PermissionModule },
+];
+
 export function ErpLayout() {
   const { profile, user, signOut } = useAuth();
   const { memberships, activeCompany, activeMembership, selectCompany, hasPermission } = useCompany();
@@ -57,6 +69,63 @@ export function ErpLayout() {
   const visibleNav = NAV_ITEMS.filter((item) => hasPermission(item.module, 'read'));
   const topMenu = buildTopMenu(visibleNav);
   const brandLogo = getCompanyLogo(activeCompany);
+  const { pathname } = useLocation();
+
+  if (IS_APP) {
+    const tabs = APP_TABS.filter((t) => hasPermission(t.module, 'read'));
+    if (tabs.length && !tabs.some((t) => pathname.startsWith(t.to))) return <Navigate to={tabs[0].to} replace />;
+    return (
+      <div className="min-h-screen bg-slate-50 pb-20 dark:bg-slate-950">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+          <div className="shrink-0 overflow-hidden rounded-lg bg-white px-2 py-1">
+            <img src={brandLogo.src} alt={brandLogo.alt} className="h-7 w-auto object-contain" />
+          </div>
+          <div className="flex min-w-0 items-center gap-1">
+            <select
+              aria-label="Empresa ativa"
+              value={activeCompany?.id ?? ''}
+              onChange={(e) => selectCompany(e.target.value)}
+              className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              {memberships.map((m) => (
+                <option key={m.company_id} value={m.company_id}>
+                  {m.company.trade_name}
+                </option>
+              ))}
+            </select>
+            <button type="button" onClick={() => void signOut()} aria-label="Sair" className="rounded-lg p-2 text-slate-500 hover:text-red-600 dark:text-slate-400">
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </header>
+
+        <main className="p-3">
+          {tabs.length ? <Outlet /> : <p className="py-16 text-center text-sm text-slate-500">Seu perfil não tem acesso a Orçamentos nem a Despesas nesta empresa.</p>}
+        </main>
+
+        <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            return (
+              <NavLink
+                key={t.to}
+                to={t.to}
+                className={({ isActive }) =>
+                  `flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium ${
+                    isActive ? 'text-brand-600 dark:text-cyan-400' : 'text-slate-500 dark:text-slate-400'
+                  }`
+                }
+              >
+                <Icon className="h-5 w-5" />
+                <span>{t.label}</span>
+                <span className="text-[10px] font-normal opacity-70">{t.hint}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+      </div>
+    );
+  }
 
   const renderNavLinks = () => (
     <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">

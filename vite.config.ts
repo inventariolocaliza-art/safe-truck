@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => ({
         theme_color: '#0b4375',
         background_color: '#0b4375',
         display: 'standalone',
-        start_url: '/app/despesas',
+        start_url: '/despesas',
         icons: [
           {
             src: 'favicon.svg',
