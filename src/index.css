@@ -155,6 +155,21 @@
   backdrop-filter: blur(16px);
 }
 
+/* Celular/APK: anéis girando + desfoque por cima estouram a memória gráfica do WebView
+   (o cartão de login some pela metade). Em tela pequena fica tudo parado e sem desfoque. */
+@media (max-width: 1023px) {
+  .floo-card {
+    backdrop-filter: none;
+    background: rgba(10, 12, 20, 0.92);
+  }
+  .floo-signin .rings .arc {
+    animation: none;
+  }
+  .floo-signin .rings .wave {
+    display: none;
+  }
+}
+
 /* A tela de login é sempre escura: ajusta os inputs padrão do ERP. */
 .floo-signin .erp-input {
   border-color: rgba(255, 255, 255, 0.1);
