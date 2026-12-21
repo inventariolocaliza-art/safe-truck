@@ -134,10 +134,14 @@ export const settingsService = {
       phone?: string | null;
       credit_limit?: number;
       notes?: string | null;
+      address?: Record<string, string | undefined>;
       is_active?: boolean;
     },
   ) {
     const updateBody = {
+      address_json: Object.fromEntries(
+        Object.entries(payload.address ?? {}).map(([k, v]) => [k, k === 'state' ? (v ?? '').trim().toUpperCase() : (v ?? '').trim()]),
+      ),
       person_type: payload.person_type,
       name: payload.name.trim(),
       trade_name: payload.trade_name?.trim() || null,

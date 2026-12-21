@@ -24,10 +24,34 @@ const customerSchema = z.object({
   phone: z.string().optional(),
   credit_limit: z.coerce.number().min(0, 'Valor deve ser maior ou igual a zero.'),
   notes: z.string().optional(),
+  address: z.object({
+    zip: z.string().optional(),
+    street: z.string().optional(),
+    number: z.string().optional(),
+    district: z.string().optional(),
+    city: z.string().optional(),
+    state: z.string().max(2).optional(),
+  }),
   is_active: z.boolean(),
 });
 
 type CustomerForm = z.infer<typeof customerSchema>;
+const emptyAddress = { zip: '', street: '', number: '', district: '', city: '', state: '' };
+
+type CnpjData = {
+  razao_social: string;
+  nome_fantasia: string | null;
+  email: string | null;
+  ddd_telefone_1: string | null;
+  descricao_situacao_cadastral: string;
+};
+
+// dados públicos da Receita via BrasilAPI (gratuita, sem chave)
+async function fetchCnpj(cnpj: string): Promise<CnpjData> {
+  const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
+  if (!res.ok) throw new Error(res.status === 404 ? 'CNPJ não encontrado na Receita.' : 'Consulta de CNPJ indisponível agora.');
+  return res.json();
+}
 
 export function CustomersTab() {
   const { activeCompany, hasPermission } = useCompany();
@@ -36,6 +60,7 @@ export function CustomersTab() {
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CustomerRow | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
 
   const canCreate = hasPermission('settings', 'create');
   const canUpdate = hasPermission('settings', 'update');
@@ -51,6 +76,7 @@ export function CustomersTab() {
     defaultValues: {
       person_type: 'PJ',
       credit_limit: 0,
+      address: emptyAddress,
       is_active: true,
     },
   });
@@ -69,6 +95,26 @@ export function CustomersTab() {
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao salvar cliente.'),
   });
+
+  const lookupCnpj = async (cnpj: string) => {
+    setLookingUp(true);
+    try {
+      const d = await fetchCnpj(cnpj);
+      if (onlyDigits(form.getValues('document')) !== cnpj) return; // usuário mudou o número durante a consulta
+      form.setValue('person_type', 'PJ');
+      form.setValue('name', d.razao_social, { shouldValidate: true });
+      form.setValue('trade_name', d.nome_fantasia ?? '');
+      if (!form.getValues('email') && d.email) form.setValue('email', d.email.toLowerCase());
+      if (!form.getValues('phone') && d.ddd_telefone_1) form.setValue('phone', d.ddd_telefone_1);
+      if (d.descricao_situacao_cadastral !== 'ATIVA') {
+        toast.error(`Atenção: CNPJ com situação ${d.descricao_situacao_cadastral} na Receita.`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Erro ao consultar CNPJ.');
+    } finally {
+      setLookingUp(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -92,6 +138,7 @@ export function CustomersTab() {
       phone: '',
       credit_limit: 0,
       notes: '',
+      address: emptyAddress,
       is_active: true,
     });
     setModalOpen(true);
@@ -108,6 +155,7 @@ export function CustomersTab() {
       phone: row.phone ?? '',
       credit_limit: Number(row.credit_limit),
       notes: row.notes ?? '',
+      address: { ...emptyAddress, ...((row.address_json ?? {}) as Partial<typeof emptyAddress>) },
       is_active: row.is_active,
     });
     setModalOpen(true);
@@ -226,13 +274,22 @@ export function CustomersTab() {
             </div>
             <div className="sm:col-span-2">
               <label className="erp-label">CPF / CNPJ *</label>
-              <input
-                className="erp-input"
-                placeholder="00.000.000/0001-00"
-                {...form.register('document', {
-                  onChange: (e) => form.setValue('document', formatCpfCnpj(e.target.value)),
-                })}
-              />
+              <div className="relative">
+                <input
+                  className="erp-input"
+                  placeholder="00.000.000/0001-00"
+                  {...form.register('document', {
+                    onChange: (e) => {
+                      form.setValue('document', formatCpfCnpj(e.target.value));
+                      const digits = onlyDigits(e.target.value);
+                      if (digits.length === 14 && !editing) void lookupCnpj(digits);
+                    },
+                  })}
+                />
+                {lookingUp && (
+                  <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-brand-600" />
+                )}
+              </div>
               {form.formState.errors.document && (
                 <p className="mt-1 text-xs text-red-600">{form.formState.errors.document.message}</p>
               )}
@@ -266,6 +323,36 @@ export function CustomersTab() {
             <div>
               <label className="erp-label">Telefone</label>
               <input className="erp-input" {...form.register('phone')} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+            <div>
+              <label className="erp-label">CEP</label>
+              <input className="erp-input" placeholder="00000-000" {...form.register('address.zip')} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="erp-label">Endereço</label>
+              <input className="erp-input" placeholder="Rua, avenida..." {...form.register('address.street')} />
+            </div>
+            <div>
+              <label className="erp-label">Número</label>
+              <input className="erp-input" {...form.register('address.number')} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+            <div className="sm:col-span-2">
+              <label className="erp-label">Bairro</label>
+              <input className="erp-input" {...form.register('address.district')} />
+            </div>
+            <div>
+              <label className="erp-label">Cidade</label>
+              <input className="erp-input" {...form.register('address.city')} />
+            </div>
+            <div>
+              <label className="erp-label">UF</label>
+              <input className="erp-input uppercase" maxLength={2} {...form.register('address.state')} />
             </div>
           </div>
 

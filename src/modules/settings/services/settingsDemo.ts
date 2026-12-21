@@ -78,12 +78,12 @@ export function loadCustomers(companyId: string, seedFrom: Array<{ id: string; n
     })),
   );
 }
-export function saveCustomer(companyId: string, rows: CustomerRow[], body: Omit<CustomerRow, 'id' | 'company_id' | 'address_json' | 'created_at' | 'updated_at'>, id?: string) {
+export function saveCustomer(companyId: string, rows: CustomerRow[], body: Omit<CustomerRow, 'id' | 'company_id' | 'created_at' | 'updated_at'>, id?: string) {
   if (rows.some((r) => r.document === body.document && r.id !== id)) throw new Error('Já existe um cliente com este CPF/CNPJ.');
   const existing = rows.find((r) => r.id === id);
   const saved: CustomerRow = existing
     ? { ...existing, ...body, updated_at: now() }
-    : { ...body, id: crypto.randomUUID(), company_id: companyId, address_json: {}, created_at: now(), updated_at: now() };
+    : { ...body, id: crypto.randomUUID(), company_id: companyId, created_at: now(), updated_at: now() };
   write(customersKey(companyId), upsert(rows, saved));
   audit(companyId, 'customers', saved.id, existing ? 'UPDATE' : 'INSERT', saved, existing ?? null);
   return saved;
