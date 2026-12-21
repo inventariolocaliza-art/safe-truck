@@ -204,3 +204,9 @@ GRANT EXECUTE ON FUNCTION safetruck.ticket_c6_cancelled(text) TO service_role;
 GRANT USAGE ON SCHEMA safetruck TO service_role;
 
 NOTIFY pgrst, 'reload schema';
+
+-- 0023: placa opcional no atendimento (a foto da placa já é obrigatória).
+ALTER TABLE safetruck.service_tickets DROP CONSTRAINT IF EXISTS service_tickets_vehicle_plate_check;
+ALTER TABLE safetruck.service_tickets ALTER COLUMN vehicle_plate SET DEFAULT '';
+ALTER TABLE safetruck.service_tickets ADD CONSTRAINT service_tickets_vehicle_plate_check
+  CHECK (vehicle_plate = '' OR vehicle_plate ~ '^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$');

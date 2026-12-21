@@ -157,7 +157,7 @@ export function TicketsPage() {
                       <p className="text-xs text-slate-500">{[t.quote?.number, t.os?.number].filter(Boolean).join(' · ')}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{formatPlate(t.vehiclePlate)}</p>
+                      <p className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{formatPlate(t.vehiclePlate) || '—'}</p>
                       <p className="text-xs text-slate-500">{[t.vehicleBrand, t.vehicleModel, t.vehicleYear].filter(Boolean).join(' ')}</p>
                     </td>
                     <td className="max-w-xs truncate px-4 py-3 text-slate-900 dark:text-white">{t.customerName}</td>

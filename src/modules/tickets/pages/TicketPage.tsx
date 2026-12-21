@@ -16,7 +16,7 @@ import { PURCHASE_STATUS_LABEL } from '@/modules/purchases/types';
 import { settingsService } from '@/modules/settings/services/settingsService';
 import { financialService } from '@/modules/financial/services/financialService';
 import { localToday } from '@/modules/inventory/services/inventoryService';
-import { formatPlate, normalizePlate } from '@/modules/fleet/services/fleetService';
+import { formatPlate } from '@/modules/fleet/services/fleetService';
 import { ticketsService } from '@/modules/tickets/services/ticketsService';
 import { ticketFinalTotal, type TicketStatus } from '@/modules/tickets/ticketStatus';
 import { DEFAULT_TEST_ITEMS, ENTRY_PHOTOS, blankInspection, type InspectionItem, type TestItem, type Ticket, type TicketChecklist } from '@/modules/tickets/types';
@@ -197,9 +197,6 @@ function ChecklistForm({ value, onChange, companyId }: { value: TicketChecklist;
       <Field label="Telefone" id="t-phone">
         <input id="t-phone" type="tel" value={value.customerPhone} onChange={(e) => set({ customerPhone: e.target.value })} className="erp-input" />
       </Field>
-      <Field label="Placa *" id="t-plate">
-        <input id="t-plate" value={formatPlate(value.vehiclePlate)} onChange={(e) => set({ vehiclePlate: normalizePlate(e.target.value).slice(0, 7) })} placeholder="ABC1D23" className="erp-input font-mono uppercase" />
-      </Field>
       <Field label="Condições gerais" id="t-cond" wide>
         <textarea id="t-cond" rows={2} value={value.generalCondition} onChange={(e) => set({ generalCondition: e.target.value })} className="erp-input" />
       </Field>
@@ -322,7 +319,7 @@ export function TicketPage() {
     customerId: t.customerId,
     customerName: t.customerName,
     customerEmail: t.customerEmail,
-    title: `Atendimento ${t.number} · ${formatPlate(t.vehiclePlate)} ${[t.vehicleBrand, t.vehicleModel].filter(Boolean).join(' ')}`.trim(),
+    title: [`Atendimento ${t.number}`, [formatPlate(t.vehiclePlate), t.vehicleBrand, t.vehicleModel].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
     plate: t.vehiclePlate,
     clientOrder: '',
     validUntil: addDays(QUOTE_SETTINGS.validityDays),
@@ -350,7 +347,7 @@ export function TicketPage() {
             <TicketStatusBadge status={status} />
           </div>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {formatPlate(t.vehiclePlate)} · {[t.vehicleBrand, t.vehicleModel, t.vehicleYear].filter(Boolean).join(' ')} · {t.customerName}
+            {[formatPlate(t.vehiclePlate), [t.vehicleBrand, t.vehicleModel, t.vehicleYear].filter(Boolean).join(' '), t.customerName].filter(Boolean).join(' · ')}
           </p>
         </div>
         {!closed && !t.receivable && can('quotes', 'delete') && (
@@ -414,7 +411,7 @@ export function TicketPage() {
               [
                 ['Cliente', t.customerName],
                 ['Contato', [t.customerPhone, t.customerEmail].filter(Boolean).join(' · ') || '—'],
-                ['Veículo', `${formatPlate(t.vehiclePlate)} · ${[t.vehicleBrand, t.vehicleModel, t.vehicleYear].filter(Boolean).join(' ') || '—'}`],
+                ['Veículo', [formatPlate(t.vehiclePlate), [t.vehicleBrand, t.vehicleModel, t.vehicleYear].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || '—'],
                 ['Condições gerais', t.generalCondition || '—'],
                 ['Avarias', t.damages || '—'],
                 ['Relato do cliente', t.customerReport],
