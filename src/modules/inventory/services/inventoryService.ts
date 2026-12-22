@@ -283,7 +283,25 @@ const dbInventory: typeof localInventory = {
   },
 };
 
-export const inventoryService: typeof localInventory = DEMO_ENABLED ? localInventory : dbInventory;
+// Estoque compartilhado: empresa com companies.stock_company_id (Safe → Eleva) lê e lança no estoque da outra.
+const owners = new Map<string, Promise<string>>();
+function stockOwner(companyId: string) {
+  let p = owners.get(companyId);
+  if (!p) {
+    p = must<Row>(db.from('companies').select('stock_company_id').eq('id', companyId).single()).then((r) => r.stock_company_id ?? companyId);
+    p.catch(() => owners.delete(companyId));
+    owners.set(companyId, p);
+  }
+  return p;
+}
+const sharedInventory = Object.fromEntries(
+  Object.entries(dbInventory).map(([name, fn]) => [
+    name,
+    async (companyId: string, ...rest: unknown[]) => (fn as (...a: unknown[]) => unknown)(await stockOwner(companyId), ...rest),
+  ]),
+) as typeof dbInventory;
+
+export const inventoryService: typeof localInventory = DEMO_ENABLED ? localInventory : sharedInventory;
 
 /* ---------- Dados de demonstração ---------- */
 

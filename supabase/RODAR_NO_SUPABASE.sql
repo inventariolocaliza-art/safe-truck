@@ -290,3 +290,114 @@ NOTIFY pgrst, 'reload schema';
 ALTER TABLE safetruck.stock_products ADD COLUMN IF NOT EXISTS photo_path text;
 
 NOTIFY pgrst, 'reload schema';
+
+-- 0029: estoque compartilhado entre Eleva e Safe.
+-- Estoque compartilhado: a empresa com stock_company_id usa o estoque daquela empresa (Safe usa o da Eleva).
+ALTER TABLE safetruck.companies ADD COLUMN IF NOT EXISTS stock_company_id uuid REFERENCES safetruck.companies(id);
+
+CREATE OR REPLACE FUNCTION safetruck.stock_owner(p_company_id uuid)
+RETURNS uuid LANGUAGE sql STABLE SET search_path = safetruck
+AS $$ SELECT coalesce(stock_company_id, id) FROM safetruck.companies WHERE id = p_company_id $$;
+
+-- Safe Truck (62.009.538/0001-14) passa a usar o estoque da Eleva Truck (68.819.635/0001-59).
+UPDATE safetruck.companies s SET stock_company_id = e.id
+  FROM safetruck.companies e
+ WHERE regexp_replace(s.cnpj, '\D', '', 'g') = '62009538000114'
+   AND regexp_replace(e.cnpj, '\D', '', 'g') = '68819635000159';
+
+-- Compras da Safe usam produtos e lançam a entrada no estoque compartilhado.
+CREATE OR REPLACE FUNCTION safetruck.purchase_items_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = safetruck, public, extensions
+AS $$
+DECLARE
+  v_purchase safetruck.purchases%ROWTYPE;
+BEGIN
+  SELECT * INTO v_purchase FROM safetruck.purchases WHERE id = COALESCE(NEW.purchase_id, OLD.purchase_id);
+  IF NOT FOUND AND TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+
+  IF v_purchase.status <> 'draft' AND coalesce(current_setting('app.purchase_receiving', true), '') <> 'on' THEN
+    RAISE EXCEPTION 'Os itens só podem ser alterados com a compra em rascunho.';
+  END IF;
+
+  IF TG_OP <> 'DELETE' THEN
+    IF NEW.company_id <> v_purchase.company_id THEN
+      RAISE EXCEPTION 'Item e compra devem pertencer à mesma empresa.';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM safetruck.stock_products sp WHERE sp.id = NEW.product_id AND sp.company_id = safetruck.stock_owner(v_purchase.company_id)
+    ) THEN
+      RAISE EXCEPTION 'O item deve ser um produto do estoque da empresa.';
+    END IF;
+    RETURN NEW;
+  END IF;
+  RETURN OLD;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION safetruck.receive_purchase(p_purchase_id uuid, p_lines jsonb, p_note text DEFAULT '')
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = safetruck, public, extensions
+AS $$
+DECLARE
+  v_purchase safetruck.purchases%ROWTYPE;
+  v_item safetruck.purchase_items%ROWTYPE;
+  v_qty numeric;
+  v_any boolean := false;
+  v_details jsonb := '[]'::jsonb;
+  v_status text;
+BEGIN
+  SELECT * INTO v_purchase FROM safetruck.purchases WHERE id = p_purchase_id FOR UPDATE;
+  IF NOT FOUND OR NOT safetruck.has_company_permission(v_purchase.company_id, 'purchases', 'update') THEN
+    RAISE EXCEPTION 'Compra não encontrada ou sem permissão para conferir recebimentos.';
+  END IF;
+  IF v_purchase.status NOT IN ('approved', 'partial') THEN
+    RAISE EXCEPTION 'Só é possível receber compras aprovadas.';
+  END IF;
+
+  PERFORM set_config('app.purchase_receiving', 'on', true);
+
+  FOR v_item IN SELECT * FROM safetruck.purchase_items WHERE purchase_id = p_purchase_id ORDER BY position FOR UPDATE LOOP
+    SELECT coalesce((l->>'quantity')::numeric, 0) INTO v_qty
+      FROM jsonb_array_elements(p_lines) l WHERE (l->>'item_id')::uuid = v_item.id;
+    v_qty := coalesce(v_qty, 0);
+    IF v_qty < 0 OR v_qty > v_item.quantity - v_item.received_qty THEN
+      RAISE EXCEPTION 'Quantidade conferida inválida para o item %.', v_item.id;
+    END IF;
+    CONTINUE WHEN v_qty = 0;
+    v_any := true;
+
+    UPDATE safetruck.purchase_items SET received_qty = received_qty + v_qty WHERE id = v_item.id;
+
+    INSERT INTO safetruck.stock_movements (company_id, product_id, type, origin, reference, input_quantity, reason)
+    VALUES (safetruck.stock_owner(v_purchase.company_id), v_item.product_id, 'in', 'purchase', v_purchase.number, v_qty,
+            concat_ws(' · ', 'Recebimento da compra ' || v_purchase.number, nullif(trim(p_note), '')));
+
+    v_details := v_details || to_jsonb(format('%s: entrada de %s no estoque',
+      (SELECT name FROM safetruck.stock_products WHERE id = v_item.product_id), v_qty));
+  END LOOP;
+
+  IF NOT v_any THEN
+    RAISE EXCEPTION 'Informe a quantidade conferida de pelo menos um item.';
+  END IF;
+
+  v_status := CASE WHEN EXISTS (
+    SELECT 1 FROM safetruck.purchase_items WHERE purchase_id = p_purchase_id AND received_qty < quantity
+  ) THEN 'partial' ELSE 'received' END;
+  UPDATE safetruck.purchases SET status = v_status WHERE id = p_purchase_id;
+
+  IF coalesce(trim(p_note), '') <> '' THEN v_details := v_details || to_jsonb('Obs.: ' || trim(p_note)); END IF;
+  INSERT INTO safetruck.purchase_events (purchase_id, company_id, action, summary, details)
+  VALUES (p_purchase_id, v_purchase.company_id, 'received',
+          CASE v_status WHEN 'received' THEN 'Recebimento conferido — compra concluída' ELSE 'Recebimento parcial conferido' END,
+          v_details);
+  RETURN v_status;
+END;
+$$;
+
+NOTIFY pgrst, 'reload schema';
