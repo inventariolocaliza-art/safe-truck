@@ -1,6 +1,6 @@
 /* Teste dos cálculos de orçamento. Rodar: node src/modules/quotes/quoteMath.check.ts */
 import assert from 'node:assert/strict';
-import { lineTotals, parseDecimal, priceMarginPct, quoteTotals, round2 } from './quoteMath.ts';
+import { lineTotals, nextCatalogCode, parseDecimal, priceMarginPct, quoteTotals, round2 } from './quoteMath.ts';
 
 // Número digitado: ponto de milhar sem vírgula ("1.500" é mil e quinhentos, não 1,5)
 assert.equal(parseDecimal('1.500'), 1500);
@@ -10,6 +10,12 @@ assert.equal(parseDecimal('1500'), 1500);
 assert.equal(parseDecimal('1,5'), 1.5);
 assert.equal(parseDecimal('12.5'), 12.5);
 assert.equal(parseDecimal('0.25'), 0.25);
+
+// Código automático do catálogo
+assert.equal(nextCatalogCode([], 'product'), 'PC0001');
+assert.equal(nextCatalogCode(['PC0001', 'PC0009', 'SV0003', 'FILTRO-01'], 'product'), 'PC0010');
+assert.equal(nextCatalogCode(['PC0001', 'sv0003'], 'service'), 'SV0004');
+assert.equal(nextCatalogCode(['PC9999'], 'product'), 'PC10000');
 
 assert.equal(round2(0.1 + 0.2), 0.3);
 assert.equal(round2(1.005), 1.01);

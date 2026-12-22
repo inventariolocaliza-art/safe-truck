@@ -57,3 +57,17 @@ export const parseDecimal = (text: string) => {
   if (t.includes(',')) return Number(t.replace(/\./g, '').replace(',', '.'));
   return Number(/^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t);
 };
+
+/**
+ * Próximo código do catálogo: PC para peça/produto, SV para serviço, número com 4 dígitos (PC0001).
+ * Continua do maior número já usado com o mesmo prefixo; códigos antigos fora do padrão são ignorados.
+ * shortcut: dois cadastros ao mesmo tempo podem gerar o mesmo código (o banco recusa o segundo); trocar por sequência no banco se acontecer.
+ */
+export function nextCatalogCode(codes: string[], kind: 'product' | 'service'): string {
+  const prefix = kind === 'service' ? 'SV' : 'PC';
+  const max = codes.reduce((m, c) => {
+    const n = c.toUpperCase().match(new RegExp(`^${prefix}(\\d+)$`))?.[1];
+    return n ? Math.max(m, Number(n)) : m;
+  }, 0);
+  return `${prefix}${String(max + 1).padStart(4, '0')}`;
+}

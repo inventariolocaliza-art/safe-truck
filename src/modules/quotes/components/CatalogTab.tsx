@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,7 +10,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { QUOTE_SETTINGS, quotesService } from '@/modules/quotes/services/quotesService';
-import { priceMarginPct } from '@/modules/quotes/quoteMath';
+import { nextCatalogCode, priceMarginPct } from '@/modules/quotes/quoteMath';
 import { KIND_LABEL, type CatalogItem } from '@/modules/quotes/types';
 import { formatCurrencyBRL } from '@/utils/formatters';
 
@@ -54,7 +54,12 @@ export function CatalogTab() {
   });
 
   const form = useForm<ItemForm>({ resolver: zodResolver(itemSchema), defaultValues: EMPTY });
-  const [cost, price] = form.watch(['unitCost', 'unitPrice']);
+  const [cost, price, kind] = form.watch(['unitCost', 'unitPrice', 'kind']);
+
+  // Item novo: código automático (PC peça / SV serviço), refeito ao trocar o tipo
+  useEffect(() => {
+    if (modalOpen && !editing) form.setValue('code', nextCatalogCode(catalog.map((c) => c.code), kind));
+  }, [modalOpen, editing, kind, catalog, form]);
 
   const save = useMutation({
     mutationFn: (values: ItemForm) => quotesService.saveCatalogItem(companyId, { ...values, id: editing?.id }),
@@ -166,13 +171,13 @@ export function CatalogTab() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="erp-label" htmlFor="cat-code">Código *</label>
-              <input id="cat-code" className="erp-input uppercase" {...form.register('code')} />
+              <input id="cat-code" readOnly={!editing} title={editing ? undefined : 'Gerado automaticamente: PC para peça, SV para serviço'} className={`erp-input uppercase ${editing ? '' : 'bg-slate-50 font-mono text-slate-600 dark:bg-slate-800/60 dark:text-slate-300'}`} {...form.register('code')} />
               {form.formState.errors.code && <p className="mt-1 text-xs text-red-600">{form.formState.errors.code.message}</p>}
             </div>
             <div>
               <label className="erp-label" htmlFor="cat-kind">Tipo *</label>
               <select id="cat-kind" className="erp-input" {...form.register('kind')}>
-                <option value="product">Produto</option>
+                <option value="product">Peça / produto</option>
                 <option value="service">Serviço</option>
               </select>
             </div>
