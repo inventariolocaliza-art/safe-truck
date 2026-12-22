@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Edit2, History, Loader2, Package, Plus, Search, Wallet } from 'lucide-react';
+import { AlertTriangle, Edit2, FileUp, History, Loader2, Package, Plus, Search, Wallet } from 'lucide-react';
 import { useCompany } from '@/contexts/CompanyContext';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { inventoryService } from '@/modules/inventory/services/inventoryService';
 import { CategoriesTab } from '@/modules/inventory/components/CategoriesTab';
+import { ImportModal } from '@/modules/inventory/components/ImportModal';
 import { MovementModal } from '@/modules/inventory/components/MovementModal';
 import { MovementsTab } from '@/modules/inventory/components/MovementsTab';
 import { ProductModal } from '@/modules/inventory/components/ProductModal';
@@ -43,6 +44,7 @@ export function InventoryPage() {
   const [search, setSearch] = useState('');
   const [historyProduct, setHistoryProduct] = useState('');
   const [movement, setMovement] = useState<{ type: MovementType; productId?: string } | null>(null);
+  const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<ProductWithBalance | null | undefined>(undefined);
 
   const enabled = Boolean(companyId);
@@ -187,6 +189,12 @@ export function InventoryPage() {
                 <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Código, nome ou local…" className="erp-input pl-9" />
               </div>
               {canCreate && (
+                <button type="button" onClick={() => setImporting(true)} className="erp-btn-secondary whitespace-nowrap">
+                  <FileUp className="h-4 w-4" />
+                  Importar Excel
+                </button>
+              )}
+              {canCreate && (
                 <button type="button" onClick={() => setEditing(null)} className="erp-btn-secondary whitespace-nowrap">
                   <Plus className="h-4 w-4" />
                   Novo produto
@@ -273,6 +281,7 @@ export function InventoryPage() {
         products={products}
         onClose={() => setMovement(null)}
       />
+      <ImportModal companyId={companyId} open={importing} onClose={() => setImporting(false)} />
       <ProductModal companyId={companyId} product={editing} categories={categories} onClose={() => setEditing(undefined)} />
     </div>
   );

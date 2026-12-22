@@ -1,6 +1,7 @@
 import { uploadPhoto } from '@/lib/storageImage';
 import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { db, must, type Row } from '@/lib/db';
+import type { ImportRow } from '@/modules/inventory/importSheet';
 import { movementDelta, round3, validateQuantity } from '@/modules/inventory/stockMath';
 import {
   ORIGINS_BY_TYPE,
@@ -90,6 +91,20 @@ function buildMovement(store: Store, input: MovementInput, userName: string, cre
   };
 }
 
+const initialMovement = (productId: string, quantity: number): MovementInput => ({
+  productId, type: 'in', origin: 'initial', reference: '', quantity, date: localToday(), reason: 'Saldo inicial por importação de planilha',
+});
+
+/** Cria as categorias da planilha que ainda não existem; devolve o id da categoria de cada linha. */
+async function ensureCategories(service: Pick<typeof localInventory, 'listCategories' | 'saveCategory'>, companyId: string, rows: ImportRow[]) {
+  const ids = new Map((await service.listCategories(companyId)).map((c) => [c.name.toLowerCase(), c.id]));
+  for (const { category } of rows) {
+    const key = category.toLowerCase();
+    if (key && !ids.has(key)) ids.set(key, (await service.saveCategory(companyId, { name: category, isActive: true })).id);
+  }
+  return (r: ImportRow) => ids.get(r.category.toLowerCase()) ?? null;
+}
+
 const localInventory = {
   async listCategories(companyId: string) {
     return load(companyId).categories.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -165,6 +180,15 @@ const localInventory = {
     }
     persist(companyId, next);
     return product;
+  },
+
+  /** Itens conferidos da planilha (status new ou balance): cadastra e lança o saldo inicial. */
+  async importProducts(companyId: string, rows: ImportRow[], userName: string) {
+    const categoryId = await ensureCategories(localInventory, companyId, rows);
+    for (const r of rows) {
+      if (r.productId) await localInventory.registerMovement(companyId, initialMovement(r.productId, r.quantity), userName);
+      else await localInventory.saveProduct(companyId, { ...r, categoryId: categoryId(r), isActive: true, initialBalance: r.quantity }, userName);
+    }
   },
 
   async listMovements(companyId: string) {
@@ -260,6 +284,31 @@ const dbInventory: typeof localInventory = {
       );
     }
     return product;
+  },
+
+  // Em lotes: cada insert é uma transação. Se parar no meio, reenviar a planilha importa só o que faltou.
+  async importProducts(companyId, rows) {
+    const categoryId = await ensureCategories(dbInventory, companyId, rows);
+    for (let i = 0; i < rows.length; i += 200) {
+      const batch = rows.slice(i, i + 200);
+      const fresh = batch.filter((r) => !r.productId);
+      const created = fresh.length
+        ? await must<Row[]>(
+            db.from('stock_products').insert(
+              fresh.map((r) => ({
+                company_id: companyId, code: r.code, name: r.name, category_id: categoryId(r), unit: r.unit,
+                min_stock: r.minStock, unit_cost: r.unitCost, location: r.location,
+              })),
+            ).select('id, code'),
+          )
+        : [];
+      const idByCode = new Map(created.map((p) => [p.code, p.id as string]));
+      const moves = batch.filter((r) => r.quantity > 0).map((r) => {
+        const m = initialMovement(r.productId ?? idByCode.get(r.code)!, r.quantity);
+        return { company_id: companyId, product_id: m.productId, type: m.type, origin: m.origin, reference: m.reference, input_quantity: m.quantity, movement_date: m.date, reason: m.reason };
+      });
+      if (moves.length) await must(db.from('stock_movements').insert(moves).select('id'));
+    }
   },
 
   async listMovements(companyId) {
