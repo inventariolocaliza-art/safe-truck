@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, FilePlus2, History, Loader2, Search, Send } from 'lucide-react';
+import { Ban, FileDown, FilePlus2, History, Loader2, Search, Send } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/contexts/CompanyContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -12,7 +12,7 @@ import { NumInput } from '@/modules/quotes/components/NumInput';
 import { quotesService } from '@/modules/quotes/services/quotesService';
 import { localToday } from '@/modules/inventory/services/inventoryService';
 import { round2 } from '@/modules/financial/financeMath';
-import { financialService } from '@/modules/financial/services/financialService';
+import { downloadNfsePdf, financialService } from '@/modules/financial/services/financialService';
 import { INVOICE_STATUS_LABEL, type Invoice, type InvoiceDraft, type InvoiceSource, type InvoiceStatus } from '@/modules/financial/types';
 import { EntryStatusBadge, ExportButton, Field, FormActions, HistoryModal, StatCard, dateBR, type Option } from '@/modules/financial/components/FinanceParts';
 import { downloadExcel } from '@/utils/exportExcel';
@@ -71,6 +71,21 @@ export function BillingPage() {
     },
     onError,
   });
+  const pdf = useMutation({
+    mutationFn: async (i: Invoice) => {
+      // aba aberta antes do await: o navegador do celular bloqueia janela aberta depois
+      const tab = window.open('', '_blank');
+      try {
+        const url = URL.createObjectURL(await downloadNfsePdf(i.id));
+        if (tab) tab.location.href = url;
+        else window.location.href = url;
+      } catch (err) {
+        tab?.close();
+        throw err;
+      }
+    },
+    onError,
+  });
   const cancel = useMutation({
     mutationFn: (reason: string) => financialService.cancelInvoice(companyId, cancelling!.id, userName, reason),
     onSuccess: () => {
@@ -101,7 +116,7 @@ export function BillingPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Faturamento & Notas Fiscais</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Emissão pelo provedor fiscal, registro de notas externas e situação de cada nota.</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">NFS-e Nacional emitida pelo sistema com o certificado A1, registro de notas externas e situação de cada nota.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {hasPermission('billing', 'export') && <ExportButton onClick={exportRows} disabled={!rows.length} />}
@@ -200,6 +215,11 @@ export function BillingPage() {
                       <td className="px-4 py-3">{rec ? <EntryStatusBadge entry={rec} /> : <span className="text-xs text-slate-400">—</span>}</td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-1">
+                          {i.accessKey.length === 50 && (
+                            <button type="button" title="PDF da NFS-e (DANFSe)" aria-label="PDF da NFS-e" disabled={pdf.isPending} onClick={() => pdf.mutate(i)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                              {pdf.isPending && pdf.variables?.id === i.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+                            </button>
+                          )}
                           {i.status !== 'cancelled' && hasPermission('billing', 'delete') && (
                             <button type="button" title="Cancelar nota" aria-label="Cancelar nota" onClick={() => setCancelling(i)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
                               <Ban className="h-4 w-4" />
@@ -282,7 +302,7 @@ function InvoiceModal({
       open={source !== null}
       onClose={onClose}
       title={external ? 'Registrar nota emitida externamente' : 'Emitir nota fiscal'}
-      description={external ? 'Nota já emitida no portal da prefeitura ou em outro sistema.' : 'A nota é enviada ao provedor fiscal e volta com número e protocolo.'}
+      description={external ? 'Nota já emitida no portal da prefeitura ou em outro sistema.' : 'NFS-e Nacional: o sistema assina com o certificado A1 da empresa ativa, envia à Receita e volta com número e chave.'}
       maxWidthClass="max-w-2xl"
     >
       <form
@@ -293,9 +313,10 @@ function InvoiceModal({
         className="grid gap-4 sm:grid-cols-2"
       >
         <Field label="Modelo *" htmlFor="nf-model">
-          <select id="nf-model" value={d.model} onChange={(e) => set('model', e.target.value as InvoiceDraft['model'])} className="erp-input">
+          {/* pelo sistema só sai NFS-e; NF-e de produto é registrada como externa */}
+          <select id="nf-model" value={d.model} disabled={!external} onChange={(e) => set('model', e.target.value as InvoiceDraft['model'])} className="erp-input">
             <option value="nfse">NFS-e (serviço / frete municipal)</option>
-            <option value="nfe">NF-e (produto)</option>
+            {external && <option value="nfe">NF-e (produto)</option>}
           </select>
         </Field>
         <Field label="Cliente *" htmlFor="nf-customer">

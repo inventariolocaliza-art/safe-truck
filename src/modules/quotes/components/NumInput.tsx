@@ -1,8 +1,8 @@
 import { useEffect, useState, type InputHTMLAttributes } from 'react';
 
-/** "1.234,5" → 1234.5 · "12,5" → 12.5 · "12.5" → 12.5 (ponto só é milhar quando há vírgula). */
-export const parseDecimal = (text: string) =>
-  Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text);
+import { parseDecimal } from '@/modules/quotes/quoteMath';
+
+export { parseDecimal };
 const show = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3, useGrouping: false });
 
 /**

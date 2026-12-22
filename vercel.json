@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/nfse.js": { "maxDuration": 60 }
+  },
   "rewrites": [
     { "source": "/aprovar/:token", "destination": "/api/aprovar?token=:token" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }

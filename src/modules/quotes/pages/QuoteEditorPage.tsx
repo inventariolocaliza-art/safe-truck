@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, CheckCircle2, ClipboardList, Info, Link2, Loader2, Printer, RotateCcw, Save, Send, Trash2, XCircle } from 'lucide-react';
+import { ArrowLeft, Ban, CheckCircle2, ClipboardList, Info, Link2, Loader2, Pencil, Printer, Save, Send, Trash2, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { canHardDelete } from '@/lib/hardDelete';
 import { ticketsService } from '@/modules/tickets/services/ticketsService';
@@ -309,8 +309,8 @@ export function QuoteEditorPage() {
           )}
           {can('draft') && hasPermission('quotes', 'update') && (
             <button type="button" onClick={() => setDialog('reopen')} className="erp-btn-secondary">
-              <RotateCcw className="h-4 w-4" />
-              Reabrir para revisão
+              <Pencil className="h-4 w-4" />
+              Editar orçamento
             </button>
           )}
           {editable && (
@@ -328,7 +328,7 @@ export function QuoteEditorPage() {
           {editable && !isNew && (
             <button type="button" onClick={() => setDialog('send')} disabled={busy || draft.items.length === 0} className="erp-btn-primary">
               <Send className="h-4 w-4" />
-              Enviar ao cliente
+              {quote?.sentAt ? 'Reenviar ao cliente' : 'Enviar ao cliente'}
             </button>
           )}
           {status === 'approved' && order && (
@@ -556,9 +556,9 @@ export function QuoteEditorPage() {
       />
       <ActionModal
         open={dialog === 'reopen'}
-        title="Reabrir para revisão"
-        description="O orçamento volta para rascunho e pode ser alterado e reenviado."
-        confirmLabel="Reabrir"
+        title="Editar orçamento"
+        description="O orçamento volta para rascunho: altere valores e itens, salve e use “Reenviar ao cliente”. O link enviado antes deixa de valer."
+        confirmLabel="Editar"
         noteLabel="Motivo (opcional)"
         pending={transition.isPending}
         onClose={() => setDialog(null)}

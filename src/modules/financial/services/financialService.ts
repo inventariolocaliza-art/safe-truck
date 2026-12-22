@@ -1,4 +1,5 @@
 import { DEMO_ENABLED } from '@/lib/demoAuth';
+import { supabase } from '@/lib/supabase';
 import { db, must, profileNames, type Row } from '@/lib/db';
 import { localToday } from '@/modules/inventory/services/inventoryService';
 import { quotesService } from '@/modules/quotes/services/quotesService';
@@ -374,6 +375,59 @@ const toEntry = (r: Row, names: Map<string, string>): FinanceEntry => ({
   history: historyOf(r, names),
 });
 
+/** Função da Vercel que fala com a Receita (Sefin Nacional) usando o certificado A1 da empresa. */
+async function nfseApi(action: 'issue' | 'cancel' | 'pdf', invoiceId: string, reason?: string): Promise<Response> {
+  const { data } = await supabase.auth.getSession();
+  const res = await fetch('/api/nfse', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token ?? ''}` },
+    body: JSON.stringify({ action, invoiceId, reason }),
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? 'Não foi possível falar com a Receita.');
+  return res;
+}
+
+/** Conta a receber ligada à nota (nota externa registrada ou NFS-e autorizada). */
+async function createInvoiceReceivable(companyId: string, invoiceId: string, f: { model: string; number: string; description: string; customerId: string; customerName: string; amount: number; issueDate: string; dueDate: string }) {
+  const categories = await settingsService.listFinancialCategories(companyId);
+  const cat = categories.find((c) => c.is_active && c.type !== 'payable');
+  if (!cat) throw new Error('Nota registrada, mas sem categoria de receita para a conta a receber. Cadastre uma em Configurações.');
+  const label = `${f.model === 'nfe' ? 'NF-e' : 'NFS-e'} ${f.number}`;
+  const rec: EntryDraft = {
+    kind: 'receivable', description: `${label} — ${f.description}`, partyId: f.customerId, partyName: f.customerName, categoryId: cat.id,
+    categoryName: cat.name, document: label, amount: f.amount, issueDate: f.issueDate, dueDate: f.dueDate, notes: '',
+  };
+  await insertEntry(companyId, { ...entryRow(rec), invoice_id: invoiceId }, createdDetails(rec, [`Gerado pelo faturamento (${label})`]));
+  await addFinEvent(companyId, { invoice_id: invoiceId }, 'Conta a receber gerada', [`Vencimento: ${dateBR(f.dueDate)}`]);
+}
+
+/** NFS-e pelo sistema: grava a nota "em processamento", a função envia à Receita e grava autorizada ou rejeitada. */
+async function issueNfse(companyId: string, draft: ReturnType<typeof cleanInvoice>): Promise<Invoice> {
+  if (draft.model !== 'nfse') throw new Error('Pelo sistema só sai NFS-e. NF-e de produto: emita na SEFAZ e use "Registrar nota externa".');
+  const { createReceivable, ...f } = draft;
+  const created = await must<Row>(
+    db.from('invoices')
+      .insert({ company_id: companyId, source: 'api', model: 'nfse', customer_id: f.customerId, customer_name: f.customerName, description: f.description, amount: f.amount, issue_date: f.issueDate, due_date: f.dueDate })
+      .select('id')
+      .single(),
+  );
+  try {
+    await nfseApi('issue', created.id);
+  } catch (err) {
+    await addFinEvent(companyId, { invoice_id: created.id }, 'NFS-e recusada', [err instanceof Error ? err.message : String(err)]).catch(() => undefined);
+    throw err;
+  }
+  const inv = await getInvoice(companyId, created.id);
+  await addFinEvent(companyId, { invoice_id: inv.id }, `NFS-e ${inv.number} autorizada pela Receita`, [`Chave: ${inv.accessKey}`, `Valor: ${brl(inv.amount)}`]);
+  if (createReceivable) await createInvoiceReceivable(companyId, inv.id, { ...f, number: inv.number });
+  return getInvoice(companyId, inv.id);
+}
+
+/** PDF (DANFSe) de uma NFS-e emitida pelo sistema. */
+export async function downloadNfsePdf(invoiceId: string): Promise<Blob> {
+  return (await nfseApi('pdf', invoiceId)).blob();
+}
+
 const toInvoice = (r: Row, names: Map<string, string>): Invoice => ({
   id: r.id,
   source: r.source,
@@ -509,10 +563,7 @@ const dbFinancial: typeof localFinancial = {
 
   async saveInvoice(companyId, d) {
     const draft = cleanInvoice(d);
-    // Sem provedor fiscal ligado não há autorização real: nada de número/protocolo inventado.
-    if (draft.source === 'api') {
-      throw new Error('A emissão automática ainda não está ligada a um provedor fiscal. Emita no portal da prefeitura/SEFAZ e registre aqui como "emitida externamente".');
-    }
+    if (draft.source === 'api') return issueNfse(companyId, draft);
     const { createReceivable, ...f } = draft;
     const created = await must<Row>(
       db
@@ -526,19 +577,7 @@ const dbFinancial: typeof localFinancial = {
         .single(),
     );
     await addFinEvent(companyId, { invoice_id: created.id }, `Nota ${f.number} registrada (emitida externamente)`, [`Valor: ${brl(f.amount)}`]);
-
-    if (createReceivable) {
-      const categories = await settingsService.listFinancialCategories(companyId);
-      const cat = categories.find((c) => c.is_active && c.type !== 'payable');
-      if (!cat) throw new Error('Nota registrada, mas sem categoria de receita para a conta a receber. Cadastre uma em Configurações.');
-      const label = `${f.model === 'nfe' ? 'NF-e' : 'NFS-e'} ${f.number}`;
-      const rec: EntryDraft = {
-        kind: 'receivable', description: `${label} — ${f.description}`, partyId: f.customerId, partyName: f.customerName, categoryId: cat.id,
-        categoryName: cat.name, document: label, amount: f.amount, issueDate: f.issueDate, dueDate: f.dueDate, notes: '',
-      };
-      await insertEntry(companyId, { ...entryRow(rec), invoice_id: created.id }, createdDetails(rec, [`Gerado pelo faturamento (${label})`]));
-      await addFinEvent(companyId, { invoice_id: created.id }, 'Conta a receber gerada', [`Vencimento: ${dateBR(f.dueDate)}`]);
-    }
+    if (createReceivable) await createInvoiceReceivable(companyId, created.id, { ...f, number: f.number });
     return getInvoice(companyId, created.id);
   },
 
@@ -547,7 +586,9 @@ const dbFinancial: typeof localFinancial = {
     const inv = await getInvoice(companyId, id);
     if (inv.status === 'cancelled') throw new Error('A nota já está cancelada.');
     if (reason.trim().length < 15) throw new Error('A justificativa do cancelamento precisa de pelo menos 15 caracteres (exigência da SEFAZ).');
-    await must(db.from('invoices').update({ status: 'cancelled', status_reason: reason.trim() }).eq('id', id));
+    // NFS-e autorizada pelo sistema: cancela primeiro na Receita; a função grava o cancelamento depois
+    if (inv.source === 'api' && inv.status === 'authorized' && inv.accessKey.length === 50) await nfseApi('cancel', id, reason.trim());
+    else await must(db.from('invoices').update({ status: 'cancelled', status_reason: reason.trim() }).eq('id', id));
     await addFinEvent(companyId, { invoice_id: id }, 'Nota cancelada', [`Situação anterior: ${INVOICE_STATUS_LABEL[inv.status]}`, `Justificativa: ${reason.trim()}`]);
     return getInvoice(companyId, id);
   },

@@ -1,6 +1,15 @@
 /* Teste dos cálculos de orçamento. Rodar: node src/modules/quotes/quoteMath.check.ts */
 import assert from 'node:assert/strict';
-import { lineTotals, priceMarginPct, quoteTotals, round2 } from './quoteMath.ts';
+import { lineTotals, parseDecimal, priceMarginPct, quoteTotals, round2 } from './quoteMath.ts';
+
+// Número digitado: ponto de milhar sem vírgula ("1.500" é mil e quinhentos, não 1,5)
+assert.equal(parseDecimal('1.500'), 1500);
+assert.equal(parseDecimal('12.000.000'), 12000000);
+assert.equal(parseDecimal('1.234,56'), 1234.56);
+assert.equal(parseDecimal('1500'), 1500);
+assert.equal(parseDecimal('1,5'), 1.5);
+assert.equal(parseDecimal('12.5'), 12.5);
+assert.equal(parseDecimal('0.25'), 0.25);
 
 assert.equal(round2(0.1 + 0.2), 0.3);
 assert.equal(round2(1.005), 1.01);

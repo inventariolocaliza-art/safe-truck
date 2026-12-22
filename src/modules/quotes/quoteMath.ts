@@ -47,3 +47,13 @@ export function quoteTotals(items: LineInput[], globalDiscountPct: number) {
 /** Margem de um item de catálogo (preço x custo), em %. */
 export const priceMarginPct = (unitCost: number, unitPrice: number) =>
   unitPrice > 0 ? ((unitPrice - unitCost) / unitPrice) * 100 : 0;
+
+/**
+ * Número digitado no padrão brasileiro: "1.234,5" → 1234.5 · "12,5" → 12.5 · "1.500" → 1500 (milhar) · "12.5" → 12.5.
+ * Sem vírgula, o ponto só é milhar quando separa grupos de 3 dígitos.
+ */
+export const parseDecimal = (text: string) => {
+  const t = text.trim();
+  if (t.includes(',')) return Number(t.replace(/\./g, '').replace(',', '.'));
+  return Number(/^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t);
+};
