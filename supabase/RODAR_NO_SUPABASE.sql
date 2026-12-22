@@ -284,3 +284,9 @@ ALTER TABLE safetruck.catalog_items
   ADD COLUMN IF NOT EXISTS cest text CHECK (cest ~ '^[0-9]{7}$');
 
 NOTIFY pgrst, 'reload schema';
+
+-- 0028: foto do produto do estoque.
+-- Caminho no bucket "receipts" (<company_id>/products/<arquivo>.jpg).
+ALTER TABLE safetruck.stock_products ADD COLUMN IF NOT EXISTS photo_path text;
+
+NOTIFY pgrst, 'reload schema';

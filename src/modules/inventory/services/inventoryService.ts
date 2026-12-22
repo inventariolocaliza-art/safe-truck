@@ -1,3 +1,4 @@
+import { uploadPhoto } from '@/lib/storageImage';
 import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { db, must, type Row } from '@/lib/db';
 import { movementDelta, round3, validateQuantity } from '@/modules/inventory/stockMath';
@@ -145,6 +146,7 @@ const localInventory = {
       unitCost: Math.round(input.unitCost * 100) / 100,
       location: input.location.trim(),
       isActive: input.isActive,
+      photo: input.photo ?? null,
       createdAt: existing?.createdAt ?? new Date().toISOString(),
     };
     const next: Store = {
@@ -204,6 +206,7 @@ const toProduct = (r: Row): StockProduct => ({
   unitCost: Number(r.unit_cost),
   location: r.location,
   isActive: r.is_active,
+  photo: r.photo_path ?? null,
   createdAt: r.created_at,
 });
 
@@ -243,6 +246,7 @@ const dbInventory: typeof localInventory = {
       unit_cost: Math.round(input.unitCost * 100) / 100,
       location: input.location.trim(),
       is_active: input.isActive,
+      photo_path: input.photo ? await uploadPhoto(input.photo, `${companyId}/products`) : null,
     };
     const q = input.id
       ? db.from('stock_products').update(row).eq('id', input.id).eq('company_id', companyId)

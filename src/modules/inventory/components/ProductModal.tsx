@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { Modal } from '@/components/ui/Modal';
+import { QuotePhotos } from '@/modules/quotes/components/QuotePhotos';
 import { inventoryService } from '@/modules/inventory/services/inventoryService';
 import type { ProductWithBalance, StockCategory } from '@/modules/inventory/types';
 
@@ -20,11 +21,12 @@ const schema = z.object({
   location: z.string(),
   isActive: z.boolean(),
   initialBalance: z.coerce.number().min(0, 'Não pode ser negativo.'),
+  photo: z.string().nullable(),
 });
 
 type Form = z.infer<typeof schema>;
 
-const EMPTY: Form = { code: '', name: '', categoryId: '', unit: 'un', minStock: 0, unitCost: 0, location: '', isActive: true, initialBalance: 0 };
+const EMPTY: Form = { code: '', name: '', categoryId: '', unit: 'un', minStock: 0, unitCost: 0, location: '', isActive: true, initialBalance: 0, photo: null };
 
 /** `product` undefined = fechado; null = novo produto. */
 export function ProductModal({
@@ -43,10 +45,11 @@ export function ProductModal({
   const { profile, user } = useAuth();
   const form = useForm<Form>({ resolver: zodResolver(schema), defaultValues: EMPTY });
   const errors = form.formState.errors;
+  const photo = form.watch('photo');
 
   useEffect(() => {
     if (product === undefined) return;
-    form.reset(product ? { ...product, categoryId: product.categoryId ?? '', initialBalance: 0 } : EMPTY);
+    form.reset(product ? { ...product, categoryId: product.categoryId ?? '', initialBalance: 0, photo: product.photo ?? null } : EMPTY);
   }, [product, form]);
 
   const save = useMutation({
@@ -65,6 +68,19 @@ export function ProductModal({
   return (
     <Modal open={product !== undefined} onClose={onClose} title={product ? 'Editar produto' : 'Novo produto'} maxWidthClass="max-w-2xl">
       <form onSubmit={form.handleSubmit((v) => save.mutate(v))} className="space-y-4">
+        <div>
+          <span className="erp-label">Foto do item</span>
+          <div className="w-32">
+            <QuotePhotos
+              photos={photo ? [photo] : []}
+              editable
+              max={1}
+              grid="grid-cols-1"
+              onChange={(p) => form.setValue('photo', p[0] ?? null, { shouldDirty: true })}
+            />
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label className="erp-label" htmlFor="pr-code">Código *</label>

@@ -27,6 +27,8 @@ export interface StockProduct {
   unitCost: number;
   location: string;
   isActive: boolean;
+  /** Data URL (nova) ou caminho no bucket "receipts". */
+  photo?: string | null;
   createdAt: string;
 }
 

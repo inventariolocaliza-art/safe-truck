@@ -12,6 +12,16 @@ import { StockLevelBadge, TYPE_ICON } from '@/modules/inventory/components/Stock
 import { fmtQty, stockLevel } from '@/modules/inventory/stockMath';
 import { TYPE_LABEL, type MovementType, type ProductWithBalance } from '@/modules/inventory/types';
 import { formatCurrencyBRL } from '@/utils/formatters';
+import { useStorageUrl } from '@/lib/storageImage';
+
+function ProductThumb({ src }: { src?: string | null }) {
+  const url = useStorageUrl(src);
+  return (
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <Package className="h-4 w-4 text-slate-300" />}
+    </div>
+  );
+}
 
 type Tab = 'stock' | 'movements' | 'categories';
 type Filter = 'all' | 'low' | 'zero' | 'inactive';
@@ -208,10 +218,15 @@ export function InventoryPage() {
                       <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                         <td className="px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-300">{p.code}</td>
                         <td className="max-w-xs px-4 py-3">
-                          <p className="truncate font-medium text-slate-900 dark:text-white">{p.name}</p>
-                          <p className="truncate text-xs text-slate-500">
-                            {[p.categoryId && categoryName.get(p.categoryId), p.location].filter(Boolean).join(' · ') || 'Sem categoria'}
-                          </p>
+                          <div className="flex items-center gap-3">
+                            <ProductThumb src={p.photo} />
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-slate-900 dark:text-white">{p.name}</p>
+                              <p className="truncate text-xs text-slate-500">
+                                {[p.categoryId && categoryName.get(p.categoryId), p.location].filter(Boolean).join(' · ') || 'Sem categoria'}
+                              </p>
+                            </div>
+                          </div>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-slate-900 dark:text-white">
                           {fmtQty(p.balance)} <span className="font-normal text-slate-500">{p.unit}</span>
