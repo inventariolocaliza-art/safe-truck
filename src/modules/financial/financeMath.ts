@@ -1,4 +1,4 @@
-import type { DisplayStatus, FinanceEntry } from './types.ts';
+import type { DisplayStatus, FinanceEntry, Invoice } from './types.ts';
 
 /* Cálculos puros do financeiro (sem React nem storage). Datas sempre AAAA-MM-DD. Teste: financeMath.check.ts */
 
@@ -60,6 +60,32 @@ export function cashFlow(entries: Flow[], from: string, to: string, includeOpen:
       return { date, inflow: round2(r.inflow), outflow: round2(r.outflow), net, balance };
     });
   return { opening: round2(opening), rows, closing: balance };
+}
+
+type BillableOrder = { id: string; receivableId?: string | null };
+type LinkedInvoice = Pick<Invoice, 'status' | 'amount' | 'issueDate' | 'purchaseOrderId'>;
+
+/** Quanto da OS ainda não tem nota autorizada (zero se a cobrança não existe ou foi cancelada). */
+export function unbilledAmount(order: BillableOrder, entry: Pick<FinanceEntry, 'status' | 'amount'> | undefined, invoices: LinkedInvoice[]) {
+  if (!entry || entry.status === 'cancelled') return 0;
+  const billed = invoices.filter((i) => i.status === 'authorized' && i.purchaseOrderId === order.id).reduce((s, i) => s + i.amount, 0);
+  return Math.max(0, round2(entry.amount - billed));
+}
+
+/** Faturamento de um mês (AAAA-MM): notas autorizadas + OS finalizadas, sem somar duas vezes a OS que já tem nota. */
+export function monthBilling(
+  month: string,
+  orders: BillableOrder[],
+  entries: Pick<FinanceEntry, 'id' | 'status' | 'amount' | 'issueDate'>[],
+  invoices: LinkedInvoice[],
+) {
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  let total = invoices.filter((i) => i.status === 'authorized' && i.issueDate.startsWith(month)).reduce((s, i) => s + i.amount, 0);
+  for (const o of orders) {
+    const e = byId.get(o.receivableId ?? '');
+    if (e?.issueDate.startsWith(month)) total += unbilledAmount(o, e, invoices);
+  }
+  return round2(total);
 }
 
 export interface CategoryRow {

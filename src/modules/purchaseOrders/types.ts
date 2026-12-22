@@ -77,6 +77,8 @@ export interface PurchaseOrder {
   finishedAt?: string | null;
   finishedBy?: string | null;
   finalNotes?: string | null;
+  /** Conta a receber gerada ao finalizar. */
+  receivableId?: string | null;
 }
 
 export const PO_STATUS_LABEL: Record<PurchaseOrderStatus, string> = {

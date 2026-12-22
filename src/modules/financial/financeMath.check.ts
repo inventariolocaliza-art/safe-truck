@@ -1,6 +1,6 @@
 /* Teste dos cálculos financeiros. Rodar: node src/modules/financial/financeMath.check.ts */
 import assert from 'node:assert/strict';
-import { agingBucket, cashFlow, daysLate, displayStatus, expensesByCategory } from './financeMath.ts';
+import { agingBucket, cashFlow, daysLate, displayStatus, expensesByCategory, monthBilling } from './financeMath.ts';
 import { toCsv } from '../../utils/exportExcel.ts';
 
 const today = '2026-12-09';
@@ -61,5 +61,17 @@ assert.equal(
   toCsv(['Nome', 'Valor', 'Data'], [['Peças "A"; filtro', 1234.5, '2026-12-09']]),
   '﻿Nome;Valor;Data\r\n"Peças ""A""; filtro";1234,50;09/12/2026',
 );
+
+// Faturamento: OS finalizada conta; com nota vinculada não soma duas vezes; cobrança cancelada sai
+const os = [{ id: 'os1', receivableId: 'r1' }, { id: 'os2', receivableId: null }];
+const rec = { id: 'r1', status: 'open', amount: 1500, issueDate: '2026-12-22' } as const;
+const nf = (amount: number, status: 'authorized' | 'cancelled' = 'authorized', purchaseOrderId: string | null = 'os1') => ({ amount, status, purchaseOrderId, issueDate: '2026-12-23' });
+assert.equal(monthBilling('2026-12', os, [rec], []), 1500);
+assert.equal(monthBilling('2026-11', os, [rec], []), 0);
+assert.equal(monthBilling('2026-12', os, [{ ...rec, status: 'paid' }], [nf(1500)]), 1500);
+assert.equal(monthBilling('2026-12', os, [rec], [nf(1000)]), 1500); // nota parcial
+assert.equal(monthBilling('2026-12', os, [rec], [nf(1500, 'cancelled')]), 1500);
+assert.equal(monthBilling('2026-12', os, [rec], [nf(200, 'authorized', null)]), 1700); // nota avulsa
+assert.equal(monthBilling('2026-12', os, [{ ...rec, status: 'cancelled' }], []), 0);
 
 console.log('financeMath: todos os testes passaram');

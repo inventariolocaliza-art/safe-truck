@@ -80,6 +80,8 @@ export interface Invoice {
   status: InvoiceStatus;
   /** Motivo da rejeição ou do cancelamento. */
   statusReason: string;
+  /** OS faturada por esta nota (a cobrança é a da OS). */
+  purchaseOrderId?: string | null;
   /** Conta a receber gerada pela nota. */
   receivableId: string | null;
   createdAt: string;
@@ -89,7 +91,7 @@ export interface Invoice {
 
 export type InvoiceDraft = Pick<
   Invoice,
-  'source' | 'number' | 'series' | 'model' | 'customerId' | 'customerName' | 'description' | 'amount' | 'issueDate' | 'dueDate' | 'accessKey' | 'protocol'
+  'source' | 'number' | 'series' | 'model' | 'customerId' | 'customerName' | 'description' | 'amount' | 'issueDate' | 'dueDate' | 'accessKey' | 'protocol' | 'purchaseOrderId'
 > & { createReceivable: boolean };
 
 export const KIND_LABEL: Record<EntryKind, { title: string; party: string; settle: string; settled: string }> = {

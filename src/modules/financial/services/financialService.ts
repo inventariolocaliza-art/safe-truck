@@ -338,6 +338,24 @@ const localFinancial = {
   },
 };
 
+/** Demo: conta a receber da OS finalizada (no banco quem faz é os_bill, migração 0031). */
+export async function billOrderDemo(companyId: string, o: { number: string; title: string; customerId: string | null; customerName: string; amount: number }, userName: string) {
+  if (!(o.amount > 0)) return null;
+  const cat = (await settingsService.listFinancialCategories(companyId)).find((c) => c.is_active && c.type !== 'payable');
+  if (!cat) throw new Error('Cadastre uma categoria de receita em Configurações para gerar a conta a receber.');
+  const store = await load(companyId);
+  const today = localToday();
+  const rec = newEntry(
+    { kind: 'receivable', description: `${o.number} — ${o.title}`, partyId: o.customerId ?? '', partyName: o.customerName, categoryId: cat.id, categoryName: cat.name, document: o.number, amount: o.amount, issueDate: today, dueDate: addDays(today, 30), notes: '' },
+    userName,
+    null,
+    [`Origem: ${o.number} finalizada`],
+  );
+  store.entries.push(rec);
+  persist(companyId, store);
+  return rec.id;
+}
+
 /* ---------- Banco (Supabase) ---------- */
 
 async function withHistory(rows: Row[]) {
@@ -401,13 +419,15 @@ async function createInvoiceReceivable(companyId: string, invoiceId: string, f: 
   await addFinEvent(companyId, { invoice_id: invoiceId }, 'Conta a receber gerada', [`Vencimento: ${dateBR(f.dueDate)}`]);
 }
 
+const orderLink = (f: { purchaseOrderId?: string | null }) => (f.purchaseOrderId ? { purchase_order_id: f.purchaseOrderId } : {});
+
 /** NFS-e pelo sistema: grava a nota "em processamento", a função envia à Receita e grava autorizada ou rejeitada. */
 async function issueNfse(companyId: string, draft: ReturnType<typeof cleanInvoice>): Promise<Invoice> {
   if (draft.model !== 'nfse') throw new Error('Pelo sistema só sai NFS-e. NF-e de produto: emita na SEFAZ e use "Registrar nota externa".');
   const { createReceivable, ...f } = draft;
   const created = await must<Row>(
     db.from('invoices')
-      .insert({ company_id: companyId, source: 'api', model: 'nfse', customer_id: f.customerId, customer_name: f.customerName, description: f.description, amount: f.amount, issue_date: f.issueDate, due_date: f.dueDate })
+      .insert({ company_id: companyId, source: 'api', model: 'nfse', customer_id: f.customerId, customer_name: f.customerName, description: f.description, amount: f.amount, issue_date: f.issueDate, due_date: f.dueDate, ...orderLink(f) })
       .select('id')
       .single(),
   );
@@ -444,6 +464,7 @@ const toInvoice = (r: Row, names: Map<string, string>): Invoice => ({
   protocol: r.protocol,
   status: r.status,
   statusReason: r.status_reason,
+  purchaseOrderId: r.purchase_order_id ?? null,
   receivableId: ((r.financial_entries ?? []) as Row[])[0]?.id ?? null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
@@ -571,7 +592,7 @@ const dbFinancial: typeof localFinancial = {
         .insert({
           company_id: companyId, source: f.source, model: f.model, number: f.number, series: f.series, customer_id: f.customerId,
           customer_name: f.customerName, description: f.description, amount: f.amount, issue_date: f.issueDate, due_date: f.dueDate,
-          access_key: f.accessKey, protocol: f.protocol,
+          access_key: f.accessKey, protocol: f.protocol, ...orderLink(f),
         })
         .select('id')
         .single(),

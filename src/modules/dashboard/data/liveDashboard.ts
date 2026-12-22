@@ -5,6 +5,7 @@ import { purchaseOrdersService } from '@/modules/purchaseOrders/services/purchas
 import { purchasesService } from '@/modules/purchases/services/purchasesService';
 import { purchaseTotal } from '@/modules/purchases/purchaseMath';
 import { inventoryService } from '@/modules/inventory/services/inventoryService';
+import { monthBilling } from '@/modules/financial/financeMath';
 import { financialService } from '@/modules/financial/services/financialService';
 import { fleetService } from '@/modules/fleet/services/fleetService';
 import { isCost } from '@/modules/fleet/fleetMath';
@@ -58,7 +59,6 @@ export async function getLiveDashboardData(companyId: string): Promise<Dashboard
   const receivable = open.filter((e) => e.kind === 'receivable');
   const payable = open.filter((e) => e.kind === 'payable');
   const paid = entries.filter((e) => e.status === 'paid');
-  const billed = invoices.filter((i) => i.status === 'authorized');
 
   const inProgress = quotes.filter((q) => q.status === 'draft' || q.status === 'sent');
   const decided = quotes.filter((q) => q.decidedAt && q.decidedAt.slice(0, 10) >= ago90);
@@ -84,7 +84,7 @@ export async function getLiveDashboardData(companyId: string): Promise<Dashboard
     },
     monthlyBilling: m12.map((m) => ({
       month: m.label,
-      value: sum(billed.filter((i) => month(i.issueDate) === m.key).map((i) => i.amount)),
+      value: monthBilling(m.key, orders, entries, invoices),
     })),
     receivables: {
       total: sum(receivable.map((e) => e.amount)),

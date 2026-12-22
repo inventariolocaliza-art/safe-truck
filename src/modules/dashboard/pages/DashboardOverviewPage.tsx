@@ -158,7 +158,7 @@ export function DashboardOverviewPage() {
         <ChartCard
           className="xl:col-span-2"
           title="Faturamento mensal"
-          subtitle={`Últimos 12 meses · ${billing[0].month} a ${lastBilling.month}`}
+          subtitle={`OS finalizadas e notas autorizadas · ${billing[0].month} a ${lastBilling.month}`}
           table={{ columns: ['Mês', 'Faturamento'], rows: billing.map((m) => [m.month, formatBRL(m.value)]) }}
         >
           <AreaTrend data={billing} />

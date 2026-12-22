@@ -1,6 +1,7 @@
 import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { db, must, profileNames, type Row } from '@/lib/db';
 import { quotesService } from '@/modules/quotes/services/quotesService';
+import { billOrderDemo, financialService } from '@/modules/financial/services/financialService';
 import { lineTotals, quoteTotals, round2 } from '@/modules/quotes/quoteMath';
 import type { PurchaseOrder, PurchaseOrderEvent } from '@/modules/purchaseOrders/types';
 import { canFinish, finalTotal, pendingAdditionals } from '@/modules/purchaseOrders/osMath';
@@ -122,6 +123,10 @@ const localOrders = {
   },
 
   async deleteOrder(companyId: string, id: string) {
+    const { receivableId } = await localOrders.getOrder(companyId, id);
+    const rec = receivableId ? (await financialService.listEntries(companyId)).find((e) => e.id === receivableId) : undefined;
+    if (rec?.status === 'paid') throw new Error('A cobrança desta OS já foi recebida; estorne o recebimento no Financeiro antes.');
+    if (rec?.status === 'open') await financialService.cancelEntry(companyId, rec.id, 'Sistema', 'OS apagada');
     const store = load(companyId);
     store.orders = store.orders.filter((o) => o.id !== id);
     persist(companyId, store);
@@ -180,9 +185,16 @@ const localOrders = {
 
   async finish(companyId: string, id: string, finalNotes: string, userName: string) {
     if (finalNotes.trim().length < 3) throw new Error('Informe a nota fiscal e a conferência final.');
+    const current = await localOrders.getOrder(companyId, id);
+    if (current.status !== 'in_progress') throw new Error('Só é possível finalizar um serviço em execução.');
+    if (!canFinish(current)) throw new Error('Há adicionais aguardando a 2ª aprovação.');
+    const receivableId = await billOrderDemo(
+      companyId,
+      { number: current.number, title: current.quoteTitle || current.quoteNumber, customerId: current.customerId, customerName: current.customerName, amount: finalTotal(current) },
+      userName,
+    );
     return mutate(companyId, id, (o) => {
-      if (o.status !== 'in_progress') throw new Error('Só é possível finalizar um serviço em execução.');
-      if (!canFinish(o)) throw new Error('Há adicionais aguardando a 2ª aprovação.');
+      o.receivableId = receivableId;
       o.status = 'finished';
       o.finishedAt = new Date().toISOString();
       o.finishedBy = userName;
@@ -250,6 +262,7 @@ async function toOrders(rows: Row[]): Promise<PurchaseOrder[]> {
     finishedAt: r.finished_at,
     finishedBy: r.finished_by_name,
     finalNotes: r.final_notes,
+    receivableId: r.receivable_id ?? null,
   }));
 }
 

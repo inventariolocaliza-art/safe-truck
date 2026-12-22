@@ -11,7 +11,8 @@ import { ActionModal } from '@/modules/quotes/components/QuoteModals';
 import { NumInput } from '@/modules/quotes/components/NumInput';
 import { quotesService } from '@/modules/quotes/services/quotesService';
 import { localToday } from '@/modules/inventory/services/inventoryService';
-import { round2 } from '@/modules/financial/financeMath';
+import { round2, unbilledAmount } from '@/modules/financial/financeMath';
+import { purchaseOrdersService } from '@/modules/purchaseOrders/services/purchaseOrdersService';
 import { downloadNfsePdf, financialService } from '@/modules/financial/services/financialService';
 import { INVOICE_STATUS_LABEL, type Invoice, type InvoiceDraft, type InvoiceSource, type InvoiceStatus } from '@/modules/financial/types';
 import { EntryStatusBadge, ExportButton, Field, FormActions, HistoryModal, StatCard, dateBR, type Option } from '@/modules/financial/components/FinanceParts';
@@ -54,7 +55,19 @@ export function BillingPage() {
     queryFn: async () => (await quotesService.listCustomers(companyId)).map((c) => ({ id: c.id, name: c.name })),
     enabled: Boolean(companyId),
   });
+  const { data: orders = [] } = useQuery({
+    queryKey: ['purchase-orders', companyId],
+    queryFn: () => purchaseOrdersService.listOrders(companyId),
+    enabled: Boolean(companyId),
+  });
   const receivableById = new Map(receivables.map((r) => [r.id, r]));
+  // OS finalizadas com valor ainda sem nota.
+  const toBill = orders
+    .map((o) => {
+      const rec = receivableById.get(o.receivableId ?? '');
+      return { id: o.id, number: o.number, title: o.quoteTitle, customerId: rec?.partyId ?? '', customerName: rec?.partyName ?? '', amount: unbilledAmount(o, rec, invoices) };
+    })
+    .filter((o) => o.amount > 0);
 
   const refresh = (msg: string) => {
     void qc.invalidateQueries({ queryKey: ['invoices', companyId] });
@@ -239,7 +252,7 @@ export function BillingPage() {
         </div>
       )}
 
-      <InvoiceModal source={creating} customers={customers} pending={save.isPending} onClose={() => setCreating(null)} onSave={(d) => save.mutate(d)} />
+      <InvoiceModal source={creating} customers={customers} orders={toBill} pending={save.isPending} onClose={() => setCreating(null)} onSave={(d) => save.mutate(d)} />
       <ActionModal
         open={cancelling !== null}
         title="Cancelar nota fiscal"
@@ -260,12 +273,14 @@ export function BillingPage() {
 function InvoiceModal({
   source,
   customers,
+  orders,
   pending,
   onClose,
   onSave,
 }: {
   source: InvoiceSource | null;
   customers: Option[];
+  orders: { id: string; number: string; title: string; customerId: string; customerName: string; amount: number }[];
   pending: boolean;
   onClose: () => void;
   onSave: (d: InvoiceDraft) => void;
@@ -312,6 +327,31 @@ function InvoiceModal({
         }}
         className="grid gap-4 sm:grid-cols-2"
       >
+        {orders.length > 0 && (
+          <Field label="OS finalizada" htmlFor="nf-order" className="sm:col-span-2">
+            <select
+              id="nf-order"
+              value={d.purchaseOrderId ?? ''}
+              onChange={(e) => {
+                const o = orders.find((x) => x.id === e.target.value);
+                // A OS já tem conta a receber: a nota não gera outra.
+                setD((x) =>
+                  o
+                    ? { ...x, purchaseOrderId: o.id, customerId: o.customerId, customerName: o.customerName, description: `${o.number} — ${o.title}`, amount: o.amount, createReceivable: false }
+                    : { ...x, purchaseOrderId: null, createReceivable: true },
+                );
+              }}
+              className="erp-input"
+            >
+              <option value="">Nota sem OS</option>
+              {orders.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.number} · {o.customerName} · {formatCurrencyBRL(o.amount)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label="Modelo *" htmlFor="nf-model">
           {/* pelo sistema só sai NFS-e; NF-e de produto é registrada como externa */}
           <select id="nf-model" value={d.model} disabled={!external} onChange={(e) => set('model', e.target.value as InvoiceDraft['model'])} className="erp-input">
@@ -362,9 +402,9 @@ function InvoiceModal({
           </>
         )}
         <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2 dark:text-slate-300">
-          <input type="checkbox" checked={d.createReceivable} onChange={(e) => set('createReceivable', e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
-          Gerar conta a receber com vencimento em
-          <input type="date" aria-label="Vencimento da conta a receber" value={d.dueDate} disabled={!d.createReceivable} onChange={(e) => set('dueDate', e.target.value)} className="erp-input w-auto py-1.5" />
+          <input type="checkbox" checked={d.createReceivable} disabled={Boolean(d.purchaseOrderId)} onChange={(e) => set('createReceivable', e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
+          {d.purchaseOrderId ? 'A OS já tem conta a receber. Vencimento da nota:' : 'Gerar conta a receber com vencimento em'}
+          <input type="date" aria-label="Vencimento da conta a receber" value={d.dueDate} disabled={!d.createReceivable && !d.purchaseOrderId} onChange={(e) => set('dueDate', e.target.value)} className="erp-input w-auto py-1.5" />
         </label>
         <div className="sm:col-span-2">
           <FormActions pending={pending} label={external ? 'Registrar nota' : 'Emitir nota'} onClose={onClose} />

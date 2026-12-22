@@ -67,6 +67,7 @@ export function PurchaseOrderPage() {
     onSuccess: (saved) => {
       qc.setQueryData(['purchase-order', companyId, id], saved);
       void qc.invalidateQueries({ queryKey: ['purchase-orders', companyId] });
+      void qc.invalidateQueries({ queryKey: ['financial-entries', companyId] });
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Erro ao salvar.'),
   });
@@ -168,6 +169,7 @@ export function PurchaseOrderPage() {
       {order.status === 'finished' && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
           Concluído em {dateTime(order.finishedAt!)} por {order.finishedBy}. Total final {formatCurrencyBRL(finalTotal(order))}.
+          {order.receivableId && <> Cobrança em <Link to="/financeiro" className="font-medium underline">Contas a receber</Link>.</>}
           <p className="mt-1 whitespace-pre-line">{order.finalNotes}</p>
         </div>
       )}
@@ -384,7 +386,7 @@ export function PurchaseOrderPage() {
       <ActionModal
         open={finishOpen}
         title={`Finalizar ${order.number}`}
-        description={`Confira os serviços realizados e os valores. Total final: ${formatCurrencyBRL(finalTotal(order))}. A OS será encerrada.`}
+        description={`Confira os serviços realizados e os valores. Total final: ${formatCurrencyBRL(finalTotal(order))}. A OS será encerrada e o valor vai para Contas a receber, com vencimento em 30 dias (ajustável no Financeiro).`}
         confirmLabel="Finalizar serviço"
         noteLabel="Nota fiscal e conferência final"
         requireNote
