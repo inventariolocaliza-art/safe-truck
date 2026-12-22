@@ -11,6 +11,14 @@ export interface CatalogItem {
   unitPrice: number;
   isActive: boolean;
   updatedAt: string;
+  /** Dados fiscais da peça para a NF-e (vazio em serviço). */
+  ncm?: string;
+  cfop?: string;
+  /** Origem da mercadoria: 0 nacional, 1/2 estrangeira… */
+  origin?: string;
+  /** CSOSN (3 dígitos, Simples) ou CST do ICMS (2 dígitos). */
+  icmsCode?: string;
+  cest?: string;
 }
 
 export interface QuoteItem {

@@ -22,11 +22,29 @@ const itemSchema = z.object({
   unitCost: z.coerce.number().min(0, 'O custo não pode ser negativo.'),
   unitPrice: z.coerce.number().min(0, 'O preço não pode ser negativo.'),
   isActive: z.boolean(),
+  // Dados fiscais da peça (NF-e); opcionais no cadastro, conferidos na emissão
+  ncm: z.string().trim().regex(/^(\d{8})?$/, 'NCM tem 8 dígitos.').optional(),
+  cfop: z.string().trim().regex(/^(\d{4})?$/, 'CFOP tem 4 dígitos.').optional(),
+  origin: z.string().optional(),
+  icmsCode: z.string().trim().regex(/^(\d{2,3})?$/, 'CSOSN tem 3 dígitos (CST, 2).').optional(),
+  cest: z.string().trim().regex(/^(\d{7})?$/, 'CEST tem 7 dígitos.').optional(),
 });
 
 type ItemForm = z.infer<typeof itemSchema>;
 
-const EMPTY: ItemForm = { code: '', name: '', kind: 'product', unit: 'un', unitCost: 0, unitPrice: 0, isActive: true };
+const EMPTY: ItemForm = { code: '', name: '', kind: 'product', unit: 'un', unitCost: 0, unitPrice: 0, isActive: true, ncm: '', cfop: '5102', origin: '0', icmsCode: '', cest: '' };
+
+const ORIGINS: [string, string][] = [
+  ['0', '0 — Nacional'],
+  ['1', '1 — Estrangeira, importação direta'],
+  ['2', '2 — Estrangeira, comprada no mercado interno'],
+  ['3', '3 — Nacional, mais de 40% importado'],
+  ['4', '4 — Nacional, processo produtivo básico'],
+  ['5', '5 — Nacional, até 40% importado'],
+  ['6', '6 — Estrangeira, importação direta, sem similar'],
+  ['7', '7 — Estrangeira, mercado interno, sem similar'],
+  ['8', '8 — Nacional, mais de 70% importado'],
+];
 
 export function MarginText({ pct }: { pct: number }) {
   const low = pct < QUOTE_SETTINGS.minMarginPct;
@@ -78,7 +96,7 @@ export function CatalogTab() {
 
   const open = (item: CatalogItem | null) => {
     setEditing(item);
-    form.reset(item ? { ...item } : EMPTY);
+    form.reset(item ? { ...EMPTY, ...item } : EMPTY);
     setModalOpen(true);
   };
 
@@ -213,6 +231,33 @@ export function CatalogTab() {
               </p>
             </div>
           </div>
+
+          {kind === 'product' && (
+            <fieldset className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+              <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Dados fiscais (NF-e)</legend>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {([
+                  ['ncm', 'NCM', '8708.30.90', 'ncm'],
+                  ['cfop', 'CFOP', '5102', 'cfop'],
+                  ['icmsCode', 'CSOSN / CST', '102', 'icmsCode'],
+                  ['cest', 'CEST (se tiver ST)', '01.075.00', 'cest'],
+                ] as const).map(([name, label, ph]) => (
+                  <div key={name}>
+                    <label className="erp-label" htmlFor={`cat-${name}`}>{label}</label>
+                    <input id={`cat-${name}`} inputMode="numeric" placeholder={ph} className="erp-input font-mono" {...form.register(name, { setValueAs: (v: string) => (v ?? '').replace(/\D/g, '') })} />
+                    {form.formState.errors[name] && <p className="mt-1 text-xs text-red-600">{form.formState.errors[name]?.message}</p>}
+                  </div>
+                ))}
+                <div className="sm:col-span-2">
+                  <label className="erp-label" htmlFor="cat-origin">Origem</label>
+                  <select id="cat-origin" className="erp-input" {...form.register('origin')}>
+                    {ORIGINS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </div>
+              </div>
+              <p className="mt-2 text-xs text-slate-500">Copie da nota que o contador já emite para esta peça. Sem NCM, a peça não entra em NF-e.</p>
+            </fieldset>
+          )}
 
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
             <input type="checkbox" className="rounded border-slate-300" {...form.register('isActive')} />

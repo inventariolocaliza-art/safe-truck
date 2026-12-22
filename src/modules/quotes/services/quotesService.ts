@@ -425,6 +425,8 @@ const itemFromRow = (r: Row): QuoteItem => ({
   discountPct: Number(r.discount_pct),
 });
 
+const digitsOrNull = (s?: string) => (s ?? '').replace(/\D/g, '') || null;
+
 const catalogFromRow = (r: Row): CatalogItem => ({
   id: r.id,
   code: r.code,
@@ -435,6 +437,11 @@ const catalogFromRow = (r: Row): CatalogItem => ({
   unitPrice: Number(r.unit_price),
   isActive: r.is_active,
   updatedAt: r.updated_at,
+  ncm: r.ncm ?? '',
+  cfop: r.cfop ?? '',
+  origin: r.origin ?? '0',
+  icmsCode: r.icms_code ?? '',
+  cest: r.cest ?? '',
 });
 
 function quoteFromRow(r: Row, names: Map<string, string>): Quote {
@@ -690,7 +697,7 @@ const dbQuotes: typeof localQuotes = {
   },
 
   async saveCatalogItem(companyId, item) {
-    const row = {
+    const row: Row = {
       company_id: companyId,
       code: item.code.trim().toUpperCase(),
       name: item.name.trim(),
@@ -699,6 +706,10 @@ const dbQuotes: typeof localQuotes = {
       unit_cost: round2(item.unitCost),
       unit_price: round2(item.unitPrice),
       is_active: item.isActive,
+      // só peça leva dados fiscais de NF-e
+      ...(item.kind === 'product'
+        ? { ncm: digitsOrNull(item.ncm), cfop: digitsOrNull(item.cfop), origin: digitsOrNull(item.origin) ?? '0', icms_code: digitsOrNull(item.icmsCode), cest: digitsOrNull(item.cest) }
+        : { ncm: null, cfop: null, origin: null, icms_code: null, cest: null }),
     };
     const query = item.id ? db.from('catalog_items').update(row).eq('id', item.id) : db.from('catalog_items').insert(row);
     const { data, error } = await query.select().single();
