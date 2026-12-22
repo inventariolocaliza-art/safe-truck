@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { uploadPhoto } from '@/lib/storageImage';
-import { formatPlate, isValidPlate, normalizePlate } from '@/modules/fleet/services/fleetService';
+import { formatPlate, isValidChassis, isValidPlate, normalizeChassis, normalizePlate } from '@/modules/fleet/services/fleetService';
 import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { quoteTotals, round2 } from '@/modules/quotes/quoteMath';
 import { customersKey } from '@/modules/settings/services/settingsDemo';
@@ -81,6 +81,7 @@ function describeChanges(before: QuoteDraft, after: QuoteDraft): string[] {
   field('E-mail do cliente', before.customerEmail, after.customerEmail);
   field('Título', before.title, after.title);
   field('Placa', formatPlate(before.plate ?? ''), formatPlate(after.plate ?? ''));
+  field('Chassi', before.chassis ?? '', after.chassis ?? '');
   field('Pedido do cliente', before.clientOrder ?? '', after.clientOrder ?? '');
   if (before.validUntil !== after.validUntil) out.push(`Validade: ${dateBR(before.validUntil)} → ${dateBR(after.validUntil)}`);
   field('Condições de pagamento', before.paymentTerms, after.paymentTerms);
@@ -128,6 +129,7 @@ function validateDraft(draft: QuoteDraft) {
   if (!draft.customerName.trim()) throw new Error('Informe o cliente.');
   if (!draft.title.trim()) throw new Error('Informe o título do orçamento.');
   if (draft.plate && !isValidPlate(draft.plate)) throw new Error('Placa inválida. Use ABC-1234 ou ABC1D23.');
+  if (draft.chassis && !isValidChassis(draft.chassis)) throw new Error('O chassi tem 17 letras e números.');
   if (!draft.validUntil) throw new Error('Informe a data de validade.');
   if (draft.items.length === 0) throw new Error('Inclua pelo menos um item.');
   if (draft.globalDiscountPct < 0 || draft.globalDiscountPct > 100) throw new Error('O desconto geral deve ficar entre 0% e 100%.');
@@ -146,6 +148,7 @@ const cleanDraft = (d: QuoteDraft): QuoteDraft => ({
   customerEmail: d.customerEmail.trim(),
   title: d.title.trim(),
   plate: normalizePlate(d.plate ?? ''),
+  chassis: normalizeChassis(d.chassis ?? ''),
   clientOrder: (d.clientOrder ?? '').trim(),
   globalDiscountPct: round2(d.globalDiscountPct),
   items: d.items.map((i) => ({
@@ -453,6 +456,7 @@ function quoteFromRow(r: Row, names: Map<string, string>): Quote {
     customerEmail: r.customer_email ?? '',
     title: r.title,
     plate: r.plate || undefined,
+    chassis: r.chassis || undefined,
     clientOrder: r.client_order || undefined,
     validUntil: r.valid_until,
     paymentTerms: r.payment_terms,
@@ -563,6 +567,7 @@ const dbQuotes: typeof localQuotes = {
       customer_email: saved.customerEmail || null,
       title: saved.title,
       plate: saved.plate ?? '',
+      chassis: saved.chassis ?? '',
       client_order: saved.clientOrder ?? '',
       valid_until: saved.validUntil,
       payment_terms: saved.paymentTerms,

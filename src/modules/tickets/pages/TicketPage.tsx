@@ -16,7 +16,7 @@ import { PURCHASE_STATUS_LABEL } from '@/modules/purchases/types';
 import { settingsService } from '@/modules/settings/services/settingsService';
 import { financialService } from '@/modules/financial/services/financialService';
 import { localToday } from '@/modules/inventory/services/inventoryService';
-import { formatPlate } from '@/modules/fleet/services/fleetService';
+import { formatPlate, isValidChassis, normalizeChassis } from '@/modules/fleet/services/fleetService';
 import { ticketsService } from '@/modules/tickets/services/ticketsService';
 import { ticketFinalTotal, type TicketStatus } from '@/modules/tickets/ticketStatus';
 import { DEFAULT_TEST_ITEMS, ENTRY_PHOTOS, blankInspection, type InspectionItem, type TestItem, type Ticket, type TicketChecklist } from '@/modules/tickets/types';
@@ -31,6 +31,7 @@ const emptyChecklist = (): TicketChecklist => ({
   customerPhone: '',
   customerEmail: '',
   vehiclePlate: '',
+  vehicleChassis: '',
   vehicleBrand: '',
   vehicleModel: '',
   vehicleYear: '',
@@ -44,7 +45,7 @@ const emptyChecklist = (): TicketChecklist => ({
 
 const toChecklist = (t: Ticket): TicketChecklist => ({
   customerId: t.customerId, customerName: t.customerName, customerPhone: t.customerPhone, customerEmail: t.customerEmail,
-  vehiclePlate: t.vehiclePlate, vehicleBrand: t.vehicleBrand, vehicleModel: t.vehicleModel, vehicleYear: t.vehicleYear,
+  vehiclePlate: t.vehiclePlate, vehicleChassis: t.vehicleChassis, vehicleBrand: t.vehicleBrand, vehicleModel: t.vehicleModel, vehicleYear: t.vehicleYear,
   generalCondition: t.generalCondition, damages: t.damages,
   customerReport: t.customerReport, photos: t.photos, entryPhotos: t.entryPhotos,
   inspection: t.inspection.length ? t.inspection : blankInspection(),
@@ -203,8 +204,8 @@ function ChecklistForm({ value, onChange, companyId }: { value: TicketChecklist;
   return (
     <div className="space-y-6">
       <div>
-        <StepTitle n={1} title="Cliente" done={value.customerName.trim().length >= 2 ? 1 : 0} total={1} />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StepTitle n={1} title="Cliente e veículo" done={value.customerName.trim().length >= 2 ? 1 : 0} total={1} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Cliente cadastrado" id="t-customer">
             <select
               id="t-customer"
@@ -226,6 +227,18 @@ function ChecklistForm({ value, onChange, companyId }: { value: TicketChecklist;
           </Field>
           <Field label="Telefone" id="t-phone">
             <input id="t-phone" type="tel" value={value.customerPhone} onChange={(e) => set({ customerPhone: e.target.value })} className="erp-input" />
+          </Field>
+          <Field label="Chassi" id="t-chassis">
+            <input
+              id="t-chassis"
+              value={value.vehicleChassis}
+              onChange={(e) => set({ vehicleChassis: normalizeChassis(e.target.value).slice(0, 17) })}
+              placeholder="17 caracteres"
+              className="erp-input font-mono uppercase"
+            />
+            {value.vehicleChassis && !isValidChassis(value.vehicleChassis) && (
+              <p className="mt-1 text-xs text-amber-600">{value.vehicleChassis.length}/17 caracteres</p>
+            )}
           </Field>
         </div>
       </div>
@@ -364,6 +377,7 @@ export function TicketPage() {
     customerEmail: t.customerEmail,
     title: [`Atendimento ${t.number}`, [formatPlate(t.vehiclePlate), t.vehicleBrand, t.vehicleModel].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
     plate: t.vehiclePlate,
+    chassis: t.vehicleChassis,
     clientOrder: '',
     validUntil: addDays(QUOTE_SETTINGS.validityDays),
     paymentTerms: '',
@@ -454,7 +468,7 @@ export function TicketPage() {
               [
                 ['Cliente', t.customerName],
                 ['Contato', [t.customerPhone, t.customerEmail].filter(Boolean).join(' · ') || '—'],
-                ['Veículo', [formatPlate(t.vehiclePlate), [t.vehicleBrand, t.vehicleModel, t.vehicleYear].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || '—'],
+                ['Veículo', [formatPlate(t.vehiclePlate), [t.vehicleBrand, t.vehicleModel, t.vehicleYear].filter(Boolean).join(' '), t.vehicleChassis && `Chassi ${t.vehicleChassis}`].filter(Boolean).join(' · ') || '—'],
                 // Campos que saíram do formulário: só aparecem em atendimentos antigos que os têm.
                 ...([['Condições gerais', t.generalCondition], ['Avarias', t.damages], ['Relato do cliente', t.customerReport]] as [string, string][]).filter(([, v]) => v),
               ] as [string, string][]

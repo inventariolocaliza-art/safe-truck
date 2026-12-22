@@ -21,7 +21,7 @@ import { quoteTotals } from '@/modules/quotes/quoteMath';
 import { STATUS_TRANSITIONS, type Quote, type QuoteCustomer, type QuoteDraft, type QuoteStatus } from '@/modules/quotes/types';
 import { formatCpfCnpj, formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 import { purchaseOrdersService } from '@/modules/purchaseOrders/services/purchaseOrdersService';
-import { formatPlate, isValidPlate } from '@/modules/fleet/services/fleetService';
+import { formatPlate, isValidChassis, isValidPlate, normalizeChassis } from '@/modules/fleet/services/fleetService';
 
 const toDraft = (q: Quote): QuoteDraft => ({
   customerId: q.customerId,
@@ -29,6 +29,7 @@ const toDraft = (q: Quote): QuoteDraft => ({
   customerEmail: q.customerEmail,
   title: q.title,
   plate: q.plate ?? '',
+  chassis: q.chassis ?? '',
   clientOrder: q.clientOrder ?? '',
   validUntil: q.validUntil,
   paymentTerms: q.paymentTerms,
@@ -45,6 +46,7 @@ const emptyDraft = (): QuoteDraft => ({
   customerEmail: '',
   title: '',
   plate: '',
+  chassis: '',
   clientOrder: '',
   validUntil: addDays(QUOTE_SETTINGS.validityDays),
   paymentTerms: '28 dias após emissão da nota',
@@ -438,6 +440,19 @@ export function QuoteEditorPage() {
                 />
                 {draft.plate && !isValidPlate(draft.plate) && (
                   <p className="mt-1 text-xs text-red-600">Placa inválida. Use ABC-1234 ou ABC1D23.</p>
+                )}
+              </div>
+              <div>
+                <label className="erp-label" htmlFor="q-chassis">Chassi</label>
+                <input
+                  id="q-chassis"
+                  value={draft.chassis ?? ''}
+                  onChange={(e) => set({ chassis: normalizeChassis(e.target.value).slice(0, 17) })}
+                  placeholder="17 caracteres"
+                  className="erp-input font-mono uppercase"
+                />
+                {draft.chassis && !isValidChassis(draft.chassis) && (
+                  <p className="mt-1 text-xs text-red-600">O chassi tem 17 caracteres ({draft.chassis.length}/17).</p>
                 )}
               </div>
               <div>

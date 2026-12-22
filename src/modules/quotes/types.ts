@@ -52,6 +52,7 @@ export interface Quote {
   title: string;
   /** Placa do veículo do orçamento, normalizada (ABC1D23). Ausente em orçamentos antigos. */
   plate?: string;
+  chassis?: string;
   /** Número do pedido de compra do cliente (ex.: pedido Localiza), que vai no corpo da NF. */
   clientOrder?: string;
   /** AAAA-MM-DD */
@@ -107,6 +108,7 @@ export type QuoteDraft = Pick<
   | 'customerEmail'
   | 'title'
   | 'plate'
+  | 'chassis'
   | 'clientOrder'
   | 'validUntil'
   | 'paymentTerms'

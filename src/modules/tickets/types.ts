@@ -7,6 +7,7 @@ export interface TicketChecklist {
   customerPhone: string;
   customerEmail: string;
   vehiclePlate: string;
+  vehicleChassis: string;
   vehicleBrand: string;
   vehicleModel: string;
   vehicleYear: string;

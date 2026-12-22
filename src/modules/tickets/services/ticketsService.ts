@@ -2,7 +2,7 @@ import { DEMO_ENABLED } from '@/lib/demoAuth';
 import { db, must, type Row } from '@/lib/db';
 import { supabase } from '@/lib/supabase';
 import { uploadPhoto } from '@/lib/storageImage';
-import { isValidPlate, normalizePlate } from '@/modules/fleet/services/fleetService';
+import { isValidChassis, isValidPlate, normalizeChassis, normalizePlate } from '@/modules/fleet/services/fleetService';
 import { checklistProblems, type Quotation, type TestItem, type Ticket, type TicketChecklist } from '@/modules/tickets/types';
 
 /**
@@ -41,6 +41,7 @@ function toTicket(r: Row, purchases: Ticket['purchases']): Ticket {
     customerPhone: r.customer_phone,
     customerEmail: r.customer_email,
     vehiclePlate: r.vehicle_plate,
+    vehicleChassis: r.vehicle_chassis ?? '',
     vehicleBrand: r.vehicle_brand,
     vehicleModel: r.vehicle_model,
     vehicleYear: r.vehicle_year,
@@ -111,6 +112,7 @@ function toTicket(r: Row, purchases: Ticket['purchases']): Ticket {
 function checkChecklist(c: TicketChecklist) {
   if (c.customerName.trim().length < 2) throw new Error('Informe o cliente.');
   if (c.vehiclePlate && !isValidPlate(c.vehiclePlate)) throw new Error('Placa inválida. Use ABC1234 ou ABC1D23.');
+  if (c.vehicleChassis && !isValidChassis(c.vehicleChassis)) throw new Error('O chassi tem 17 letras e números.');
   const problems = checklistProblems(c);
   if (problems.length) throw new Error(problems.join(' '));
 }
@@ -121,6 +123,7 @@ const checklistRow = async (companyId: string, c: TicketChecklist) => ({
   customer_phone: c.customerPhone.trim(),
   customer_email: c.customerEmail.trim(),
   vehicle_plate: normalizePlate(c.vehiclePlate),
+  vehicle_chassis: normalizeChassis(c.vehicleChassis),
   vehicle_brand: c.vehicleBrand.trim(),
   vehicle_model: c.vehicleModel.trim(),
   vehicle_year: c.vehicleYear.trim(),
