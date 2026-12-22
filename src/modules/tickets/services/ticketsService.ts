@@ -36,6 +36,7 @@ function toTicket(r: Row, purchases: Ticket['purchases']): Ticket {
   return {
     id: r.id,
     number: r.number,
+    serviceType: r.service_type ?? 'corrective',
     customerId: r.customer_id,
     customerName: r.customer_name,
     customerPhone: r.customer_phone,
@@ -118,6 +119,7 @@ function checkChecklist(c: TicketChecklist) {
 }
 
 const checklistRow = async (companyId: string, c: TicketChecklist) => ({
+  service_type: c.serviceType,
   customer_id: c.customerId,
   customer_name: c.customerName.trim(),
   customer_phone: c.customerPhone.trim(),
@@ -134,7 +136,8 @@ const checklistRow = async (companyId: string, c: TicketChecklist) => ({
   entry_photos: Object.fromEntries(
     await Promise.all(Object.entries(c.entryPhotos).filter(([, v]) => v).map(async ([k, v]) => [k, await uploadPhoto(v!, `${companyId}/tickets`)])),
   ),
-  inspection: c.inspection,
+  // Preventiva não mostra a inspeção: não grava a lista em branco (mantém se já havia resposta).
+  inspection: c.serviceType === 'preventive' && !c.inspection.some((i) => i.result) ? [] : c.inspection,
 });
 
 const rpc = (fn: string, args: Record<string, unknown>) => must(db.rpc(fn, args));

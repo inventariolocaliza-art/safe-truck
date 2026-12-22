@@ -1,7 +1,12 @@
 import type { HistoryEntry } from '@/modules/financial/types';
 
+/** Preventiva dispensa as fotos da entrada e a inspeção: registra só as avarias, se houver. */
+export type ServiceType = 'corrective' | 'preventive';
+export const SERVICE_TYPE_LABEL: Record<ServiceType, string> = { corrective: 'Corretiva', preventive: 'Preventiva' };
+
 /** Checklist de entrada: o que a recepção registra ao receber o veículo. */
 export interface TicketChecklist {
+  serviceType: ServiceType;
   customerId: string | null;
   customerName: string;
   customerPhone: string;
@@ -71,12 +76,13 @@ const INSPECTION: [string, string][] = [
 ];
 export const blankInspection = (): InspectionItem[] => INSPECTION.map(([activity, detail], i) => ({ item: i + 1, activity, detail, result: null }));
 
-/** O que falta no checklist de entrada; vazio quando está completo. O banco repete as mesmas regras (0021). */
-export function checklistProblems(c: Pick<TicketChecklist, 'entryPhotos' | 'inspection' | 'damages' | 'photos'>): string[] {
+/** O que falta no checklist de entrada; vazio quando está completo. O banco repete as mesmas regras (0032). */
+export function checklistProblems(c: Pick<TicketChecklist, 'serviceType' | 'entryPhotos' | 'inspection' | 'damages' | 'photos'>): string[] {
   const problems: string[] = [];
+  if (c.damages.trim() && c.photos.length === 0) problems.push('Avarias descritas: anexe as fotos das avarias.');
+  if (c.serviceType === 'preventive') return problems;
   const missing = ENTRY_PHOTOS.filter((p) => !c.entryPhotos[p.key]).map((p) => p.label);
   if (missing.length) problems.push(`Fotos obrigatórias: ${missing.join(', ')}.`);
-  if (c.damages.trim() && c.photos.length === 0) problems.push('Avarias descritas: anexe as fotos das avarias.');
   const open = c.inspection.filter((i) => !i.result).map((i) => i.item);
   if (!c.inspection.length || open.length) problems.push(`Marque Conforme ou Não conforme nos itens: ${open.join(', ') || 'todos'}.`);
   return problems;

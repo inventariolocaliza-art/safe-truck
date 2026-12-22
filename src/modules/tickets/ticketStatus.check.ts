@@ -48,8 +48,12 @@ console.log('ticketStatus ok');
   const allPhotos = Object.fromEntries(ENTRY_PHOTOS.map((p) => [p.key, 'x.jpg']));
   const done = blankInspection().map((i) => ({ ...i, result: 'conforme' as const }));
   assert.equal(blankInspection().length, 28);
-  assert.deepEqual(checklistProblems({ entryPhotos: allPhotos, inspection: done, damages: '', photos: [] }), []);
-  assert.equal(checklistProblems({ entryPhotos: { ...allPhotos, horimetro: '' }, inspection: done, damages: '', photos: [] }).length, 1);
-  assert.equal(checklistProblems({ entryPhotos: allPhotos, inspection: done, damages: 'risco porta', photos: [] }).length, 1);
-  assert.match(checklistProblems({ entryPhotos: allPhotos, inspection: blankInspection(), damages: '', photos: [] })[0], /itens: 1, 2/);
+  assert.deepEqual(checklistProblems({ serviceType: 'corrective', entryPhotos: allPhotos, inspection: done, damages: '', photos: [] }), []);
+  assert.equal(checklistProblems({ serviceType: 'corrective', entryPhotos: { ...allPhotos, horimetro: '' }, inspection: done, damages: '', photos: [] }).length, 1);
+  assert.equal(checklistProblems({ serviceType: 'corrective', entryPhotos: allPhotos, inspection: done, damages: 'risco porta', photos: [] }).length, 1);
+  assert.match(checklistProblems({ serviceType: 'corrective', entryPhotos: allPhotos, inspection: blankInspection(), damages: '', photos: [] })[0], /itens: 1, 2/);
+  // Preventiva: sem fotos nem inspeção; avaria descrita ainda pede foto
+  const preventive = { serviceType: 'preventive', entryPhotos: {}, inspection: blankInspection(), photos: [] } as const;
+  assert.deepEqual(checklistProblems({ ...preventive, photos: [], damages: '' }), []);
+  assert.equal(checklistProblems({ ...preventive, photos: [], damages: 'risco porta' }).length, 1);
 }

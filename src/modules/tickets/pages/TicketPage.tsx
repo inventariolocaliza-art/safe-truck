@@ -19,13 +19,14 @@ import { localToday } from '@/modules/inventory/services/inventoryService';
 import { formatPlate, isValidChassis, normalizeChassis } from '@/modules/fleet/services/fleetService';
 import { ticketsService } from '@/modules/tickets/services/ticketsService';
 import { ticketFinalTotal, type TicketStatus } from '@/modules/tickets/ticketStatus';
-import { DEFAULT_TEST_ITEMS, ENTRY_PHOTOS, blankInspection, type InspectionItem, type TestItem, type Ticket, type TicketChecklist } from '@/modules/tickets/types';
+import { DEFAULT_TEST_ITEMS, ENTRY_PHOTOS, SERVICE_TYPE_LABEL, blankInspection, type InspectionItem, type ServiceType, type TestItem, type Ticket, type TicketChecklist } from '@/modules/tickets/types';
 import { TicketStatusBadge, statusOf } from '@/modules/tickets/pages/TicketsPage';
 import { formatCurrencyBRL, formatDateBR } from '@/utils/formatters';
 
 const dateTime = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
 const emptyChecklist = (): TicketChecklist => ({
+  serviceType: 'corrective',
   customerId: null,
   customerName: '',
   customerPhone: '',
@@ -44,7 +45,7 @@ const emptyChecklist = (): TicketChecklist => ({
 });
 
 const toChecklist = (t: Ticket): TicketChecklist => ({
-  customerId: t.customerId, customerName: t.customerName, customerPhone: t.customerPhone, customerEmail: t.customerEmail,
+  serviceType: t.serviceType, customerId: t.customerId, customerName: t.customerName, customerPhone: t.customerPhone, customerEmail: t.customerEmail,
   vehiclePlate: t.vehiclePlate, vehicleChassis: t.vehicleChassis, vehicleBrand: t.vehicleBrand, vehicleModel: t.vehicleModel, vehicleYear: t.vehicleYear,
   generalCondition: t.generalCondition, damages: t.damages,
   customerReport: t.customerReport, photos: t.photos, entryPhotos: t.entryPhotos,
@@ -198,11 +199,24 @@ function InspectionTable({ items, onChange }: { items: InspectionItem[]; onChang
 function ChecklistForm({ value, onChange, companyId }: { value: TicketChecklist; onChange: (v: TicketChecklist) => void; companyId: string }) {
   const { data: customers = [] } = useQuery({ queryKey: ['customers', companyId], queryFn: () => settingsService.listCustomers(companyId), enabled: Boolean(companyId) });
   const set = (patch: Partial<TicketChecklist>) => onChange({ ...value, ...patch });
+  const preventive = value.serviceType === 'preventive';
   const photosDone = ENTRY_PHOTOS.filter((p) => value.entryPhotos[p.key]).length;
   const answered = value.inspection.filter((i) => i.result).length;
   const nok = value.inspection.filter((i) => i.result === 'nao_conforme').length;
   return (
     <div className="space-y-6">
+      <fieldset>
+        <legend className="erp-label">Tipo de manutenção</legend>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          {(Object.keys(SERVICE_TYPE_LABEL) as ServiceType[]).map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+              <input type="radio" name="t-service-type" checked={value.serviceType === k} onChange={() => set({ serviceType: k })} className="h-4 w-4" />
+              {SERVICE_TYPE_LABEL[k]}
+            </label>
+          ))}
+        </div>
+        {preventive && <p className="mt-2 text-xs text-slate-500">Sem fotos da entrada e sem inspeção. Registre só as avarias, se houver.</p>}
+      </fieldset>
       <div>
         <StepTitle n={1} title="Cliente e veículo" done={value.customerName.trim().length >= 2 ? 1 : 0} total={1} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -242,36 +256,40 @@ function ChecklistForm({ value, onChange, companyId }: { value: TicketChecklist;
           </Field>
         </div>
       </div>
+      {!preventive && (
+        <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
+          <StepTitle n={2} title="Fotos da entrada" done={photosDone} total={ENTRY_PHOTOS.length} hint="obrigatórias" />
+          <EntryPhotos value={value.entryPhotos} onChange={(entryPhotos) => set({ entryPhotos })} />
+        </div>
+      )}
       <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
-        <StepTitle n={2} title="Fotos da entrada" done={photosDone} total={ENTRY_PHOTOS.length} hint="obrigatórias" />
-        <EntryPhotos value={value.entryPhotos} onChange={(entryPhotos) => set({ entryPhotos })} />
-      </div>
-      <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
-        <StepTitle n={3} title="Fotos das avarias" hint={value.damages.trim() ? 'obrigatórias' : 'opcional · riscos, amassados, vidros, faróis'} />
+        <StepTitle n={preventive ? 2 : 3} title="Fotos das avarias" hint={value.damages.trim() ? 'obrigatórias' : 'opcional · riscos, amassados, vidros, faróis'} />
         <QuotePhotos grid={PHOTO_GRID} photos={value.photos} editable onChange={(photos) => set({ photos })} />
       </div>
-      <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
-        <StepTitle
-          n={4}
-          title="Inspeção de entrada"
-          done={answered}
-          total={value.inspection.length}
-          hint={nok ? `${nok} não conforme${nok > 1 ? 's' : ''}` : undefined}
-          action={
-            answered < value.inspection.length && (
-              <button
-                type="button"
-                onClick={() => set({ inspection: value.inspection.map((i) => (i.result ? i : { ...i, result: 'conforme' })) })}
-                className="erp-btn-secondary text-xs"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Marcar restantes como conforme
-              </button>
-            )
-          }
-        />
-        <InspectionTable items={value.inspection} onChange={(inspection) => set({ inspection })} />
-      </div>
+      {!preventive && (
+        <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
+          <StepTitle
+            n={4}
+            title="Inspeção de entrada"
+            done={answered}
+            total={value.inspection.length}
+            hint={nok ? `${nok} não conforme${nok > 1 ? 's' : ''}` : undefined}
+            action={
+              answered < value.inspection.length && (
+                <button
+                  type="button"
+                  onClick={() => set({ inspection: value.inspection.map((i) => (i.result ? i : { ...i, result: 'conforme' })) })}
+                  className="erp-btn-secondary text-xs"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Marcar restantes como conforme
+                </button>
+              )
+            }
+          />
+          <InspectionTable items={value.inspection} onChange={(inspection) => set({ inspection })} />
+        </div>
+      )}
     </div>
   );
 }
@@ -466,6 +484,7 @@ export function TicketPage() {
           <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
             {(
               [
+                ['Tipo de manutenção', SERVICE_TYPE_LABEL[t.serviceType]],
                 ['Cliente', t.customerName],
                 ['Contato', [t.customerPhone, t.customerEmail].filter(Boolean).join(' · ') || '—'],
                 ['Veículo', [formatPlate(t.vehiclePlate), [t.vehicleBrand, t.vehicleModel, t.vehicleYear].filter(Boolean).join(' '), t.vehicleChassis && `Chassi ${t.vehicleChassis}`].filter(Boolean).join(' · ') || '—'],
@@ -478,9 +497,11 @@ export function TicketPage() {
                 <dd className="whitespace-pre-line text-slate-900 dark:text-white">{v}</dd>
               </div>
             ))}
-            <div className="sm:col-span-2 lg:col-span-3">
-              <EntryPhotos value={t.entryPhotos} />
-            </div>
+            {(t.serviceType !== 'preventive' || Object.keys(t.entryPhotos).length > 0) && (
+              <div className="sm:col-span-2 lg:col-span-3">
+                <EntryPhotos value={t.entryPhotos} />
+              </div>
+            )}
             {t.photos.length > 0 && (
               <div className="sm:col-span-2 lg:col-span-3">
                 <p className="erp-label">Fotos das avarias</p>
